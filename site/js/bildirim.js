@@ -13,6 +13,12 @@ function b64uCoz(metin) {
   return Uint8Array.from(atob(t + '='.repeat((4 - (t.length % 4)) % 4)), (c) => c.charCodeAt(0));
 }
 
+// Tarayıcı bir kez engelleyince site yeniden soramaz; izin yalnız ayarlardan açılır.
+const ENGELLI_YONERGE = 'Bildirim izni engellenmiş; tarayıcı bunu uygulamadan açtırmıyor. '
+  + 'Chrome’da: ⋮ menüsü → Ayarlar → Site ayarları → Bildirimler → bu siteyi bulup “İzin ver” yap. '
+  + 'Ana ekrandaki uygulamadaysan: uygulama simgesine uzun bas → Uygulama bilgisi → Bildirimler → aç. '
+  + 'Döndüğünde bu pencere kendiliğinden güncellenir.';
+
 const ayni = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 async function mevcutAbone() {
@@ -28,10 +34,12 @@ async function acikMi() {
 }
 
 async function ac() {
-  const anahtar = await api.pushAnahtar();
+  // İzin, tıklamanın hemen içinde (ağ çağrısından ÖNCE) istenir: araya ağ gecikmesi girerse Chrome (Android)
+  // kullanıcı etkileşimini yok sayıp isteği sessizce engelleyebilir.
   if (Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') {
-    throw new Error('Bildirim izni verilmedi. Tarayıcının site ayarlarından izin verebilirsin.');
+    throw new Error('Bildirim izni verilmedi');
   }
+  const anahtar = await api.pushAnahtar();
   const { kayit, abone: eski } = await mevcutAbone();
   const istenen = b64uCoz(anahtar);
   let abone = eski;
@@ -70,7 +78,7 @@ export async function bildirimPenceresi() {
       return;
     }
     if (Notification.permission === 'denied') {
-      durum.textContent = 'Bildirim izni engellenmiş. Tarayıcının site ayarlarından bildirimlere izin ver, sonra buraya dön.';
+      durum.textContent = ENGELLI_YONERGE;
       anaDugme.hidden = true;
       deneDugme.hidden = true;
       return;
@@ -94,6 +102,18 @@ export async function bildirimPenceresi() {
       await yenile();
     }
   }
+
+  // İzin ayarlardan değişince (ya da ayarlardan dönülünce) pencere kendini günceller.
+  const gorunurluk = () => { if (!document.hidden) yenile(); };
+  document.addEventListener('visibilitychange', gorunurluk);
+  let izinNesnesi = null;
+  navigator.permissions?.query({ name: 'notifications' })
+    .then((n) => { izinNesnesi = n; n.addEventListener('change', yenile); })
+    .catch(() => {});
+  pencere.addEventListener('close', () => {
+    document.removeEventListener('visibilitychange', gorunurluk);
+    izinNesnesi?.removeEventListener('change', yenile);
+  });
 
   anaDugme.addEventListener('click', () => isle(anaDugme, async () => {
     if (anaDugme.dataset.acik) {
