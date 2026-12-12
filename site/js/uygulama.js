@@ -2,12 +2,15 @@
 //   #/                 ana ekran
 //   #/k/<id>           klasör tezgâhı
 //   #/k/<id>/<panel>   tam sayfa panel
+//   #/g/<grup>         grup sayfası (ana ekrandaki grup karesi); grubun içindeki klasör ve paneli
+//   #/g/<grup>/k/<id>[/<panel>]  aynı klasör/panel, bir seviye aşağıda (geri grup sayfasına döner)
 //   #/takvim           aylık takvim
 // Bütün seviyeler aynı temadadır (tema.js); geçişte perdenin ortasından gri bir bant geçer.
 
 import './iz.js'; // imleç gölgesi ve kart ışığı (yan etkili modül)
 import * as gecis from './gecis.js';
 import { anaGorunum } from './gorunumler/ana.js';
+import { grupGorunum } from './gorunumler/grup.js';
 import { klasorGorunum } from './gorunumler/klasor.js';
 import { panelGorunum } from './gorunumler/panel.js';
 import { takvimGorunum } from './gorunumler/takvim.js';
@@ -24,6 +27,7 @@ const sahne = document.getElementById('sahne');
 
 const ctx = {
   sonKlasor: null,
+  sonGrup: null,
   sonPanel: null,
   git,
   geri,
@@ -36,10 +40,15 @@ let derinlik = 0; // uygulama içinde kaç adım ileri gidildi (geri tuşu için
 
 function rotaCoz(hash) {
   const p = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
-  if (p[0] === 'k' && /^[0-9a-f]{8}$/.test(p[1] || '')) {
-    const panel = PANELLER[p[2]] ? p[2] : null;
-    return { seviye: panel ? 2 : 1, klasor: p[1], panel };
+  // grubun içindeyse tüm seviyeler bir aşağıdadır: ana ekran > grup > klasör > panel
+  const grup = p[0] === 'g' && /^[0-9A-Za-z_-]{1,32}$/.test(p[1] || '') ? p[1] : null;
+  const i = grup ? 2 : 0;
+  const taban = grup ? 1 : 0;
+  if (p[i] === 'k' && /^[0-9a-f]{8}$/.test(p[i + 1] || '')) {
+    const panel = PANELLER[p[i + 2]] ? p[i + 2] : null;
+    return { seviye: taban + (panel ? 2 : 1), klasor: p[i + 1], panel, grup };
   }
+  if (grup) return { seviye: 1, klasor: null, panel: null, grup };
   if (p[0] === 'takvim') return { seviye: 1, klasor: null, panel: null, takvim: true };
   return { seviye: 0, klasor: null, panel: null };
 }
@@ -47,12 +56,14 @@ function rotaCoz(hash) {
 function rotaYaz(r) {
   if (r.seviye === 0) return '#/';
   if (r.takvim) return '#/takvim';
-  if (r.seviye === 1) return `#/k/${r.klasor}`;
-  return `#/k/${r.klasor}/${r.panel}`;
+  const on = r.grup ? `#/g/${r.grup}` : '#';
+  if (!r.klasor) return on;
+  return `${on}/k/${r.klasor}${r.panel ? `/${r.panel}` : ''}`;
 }
 
 function ust(r) {
-  if (r.seviye === 2) return { seviye: 1, klasor: r.klasor, panel: null };
+  if (r.panel) return { ...r, panel: null, seviye: r.seviye - 1 };
+  if (r.klasor && r.grup) return { seviye: 1, klasor: null, panel: null, grup: r.grup };
   return { seviye: 0, klasor: null, panel: null };
 }
 
@@ -61,6 +72,9 @@ function ayni(a, b) {
 }
 
 function git(rota) {
+  // görünümler grubu bilmez: grup sayfasından açılan klasör ve paneller grubun altında kalır
+  const grup = aktif?.rota.grup;
+  if (grup && rota.klasor && !rota.grup) rota = { ...rota, grup, seviye: rota.seviye + 1 };
   derinlik += 1;
   location.hash = rotaYaz(rota);
 }
@@ -75,11 +89,15 @@ function geri() {
   }
 }
 
-function kur(rota) {
-  if (rota.seviye === 0) return anaGorunum(ctx);
-  if (rota.takvim) return takvimGorunum(ctx);
-  if (rota.seviye === 1) return klasorGorunum(rota.klasor, ctx);
-  return panelGorunum(rota.klasor, rota.panel, ctx);
+async function kur(rota) {
+  let gorunum;
+  if (rota.seviye === 0) gorunum = await anaGorunum(ctx);
+  else if (rota.takvim) gorunum = await takvimGorunum(ctx);
+  else if (rota.grup && !rota.klasor) gorunum = await grupGorunum(rota.grup, ctx);
+  else if (!rota.panel) gorunum = await klasorGorunum(rota.klasor, ctx);
+  else gorunum = await panelGorunum(rota.klasor, rota.panel, ctx);
+  gorunum.rota = rota; // klasör ve panel görünümleri grubu bilmez: tam rotayı yönlendirici yazar
+  return gorunum;
 }
 
 /** İlk açılışta sunucuya ulaşılamadı (telefonda bilgisayar kapalı olabilir). */
@@ -127,6 +145,7 @@ async function rotaDegisti() {
     }
     if (hedef.seviye > 0) ctx.sonTakvim = Boolean(hedef.takvim); // dönüşte odak takvim düğmesine
     if (hedef.klasor) ctx.sonKlasor = hedef.klasor;
+    if (hedef.seviye > 0) ctx.sonGrup = hedef.grup || null; // ana ekrana dönüşte odak grup karesine
     if (hedef.panel) ctx.sonPanel = hedef.panel;
     if (hedef.seviye === 0) ctx.sonPanel = null;
     document.title = hedef.seviye === 0 ? 'Dijital Masa' : `${aktif.el.getAttribute('aria-label')} · Dijital Masa`;

@@ -1,81 +1,27 @@
 // Ana ekran: kare klasörler, yüzeye göre yayılan ızgara, ekleme karesi.
+// Düzenle ile klasörler tek tek seçilip bir grupta toplanır; grup, ana ekranda arkasında katmanlar
+// görünen tek bir kare (çekmece) olarak durur ve tıklanınca kendi sayfasında açılır (grup.js).
 
 import { api } from '../api.js';
+import { gruplaPenceresi, grupAdiPenceresi } from '../gruplar.js';
+import { flip, izgaraYerlestir } from '../izgara.js';
 import {
-  grupAdiPenceresi, gruplaPenceresi, katlamaKaydet, katliGruplar,
-} from '../gruplar.js';
-import { flip, yerlestir, yerlestirGruplu } from '../izgara.js';
-import {
-  bildir, el, hataBildir, ikon, ikonDugme, klasorPenceresi, menuAc, onayla, turAdi,
+  bildir, el, hataBildir, ikon, ikonDugme, klasorPenceresi, onayla,
 } from '../ortak.js';
-import { gunFarki, sinavYazisi, tarihOku } from '../tekrar.js';
 import { telefonPenceresi } from '../telefon.js';
 import { temaAl, temaDegistir, temaSinifi } from '../tema.js';
 import { yerelMi } from '../uzak.js';
+import { grupKutuKur, klasorIslemleri, kutuKur } from './kutu.js';
+import { secimKur } from './secim.js';
 
 const BOSLUK = 16;
-
-function ilerlemeOrani(o) {
-  // yarım konu yarım sayılır (tekrar.js ilerleme() ile aynı kural)
-  return o.konu_toplam ? (o.konu_biten + (o.konu_yarim || 0) / 2) / o.konu_toplam : 0;
-}
-
-/** Karede gösterilecek kısa işaretler: [sınava kalan gün, "2 tekrar · 1 hatırlatma"]. */
-function isaretler(o) {
-  const bekleyen = [
-    o.tekrar_bekleyen && `${o.tekrar_bekleyen} tekrar`,
-    o.hatirlatma_vadeli && `${o.hatirlatma_vadeli} hatırlatma`,
-  ].filter(Boolean).join(' · ');
-  return [sinavYazisi(o.sinav, true), bekleyen].filter(Boolean);
-}
-
-function kutuKur(ozet, { sil, duzenle, depodaGoster, grupla }) {
-  const oran = ilerlemeOrani(ozet);
-  const menuDugme = el('button', {
-    class: 'kutu-menu ikon-dugme', type: 'button', 'aria-label': `${ozet.ad} için seçenekler`, title: 'Seçenekler',
-    on: {
-      click: (olay) => {
-        olay.stopPropagation();
-        menuAc(menuDugme, [
-          { ad: 'Düzenle', fn: () => duzenle(ozet) },
-          { ad: 'Gruba taşı', fn: () => grupla(ozet) },
-          ...(yerelMi() ? [{ ad: 'Depoda göster', fn: () => depodaGoster(ozet) }] : []),
-          { ad: 'Sil', fn: () => sil(ozet) },
-        ]);
-      },
-    },
-  }, ikon('menu'));
-  const sayac = ozet.konu_toplam
-    ? `${String(ozet.konu_biten).padStart(2, '0')}/${String(ozet.konu_toplam).padStart(2, '0')}`
-    : '—';
-  const isaret = isaretler(ozet);
-  const kalanGun = ozet.sinav ? gunFarki(tarihOku(ozet.sinav)) : -1;
-  const yakin = kalanGun >= 0 && kalanGun <= 7; // geçmiş sınavın yazısı hiç çıkmaz
-  const bag = el('a', {
-    class: 'kutu-bag', href: `#/k/${ozet.id}`, draggable: false,
-    'aria-label': [`${ozet.ad}, ${turAdi(ozet.tur)}, ${ozet.konu_biten} / ${ozet.konu_toplam} konu tamam`, ...isaret].join(', '),
-  },
-  el('span', { class: 'kutu-tur mono', text: turAdi(ozet.tur) }),
-  el('span', { class: 'kutu-ad', text: ozet.ad, lang: 'tr' }),
-  isaret.length
-    ? el('span', { class: 'kutu-isaret mono' },
-      isaret.map((metin, i) => el('span', { class: i === 0 && yakin ? 'yakin' : null, text: metin })))
-    : null,
-  el('span', { class: 'kutu-alt' },
-    el('span', { class: 'kutu-cubuk', style: { '--oran': String(oran) } }, el('i')),
-    el('span', { class: 'kutu-sayac mono', text: sayac })));
-  return el('div', {
-    class: 'kutu', draggable: true, dataset: { id: ozet.id },
-    style: { '--oran': String(oran) },
-  }, bag, menuDugme);
-}
 
 export async function anaGorunum(ctx) {
   const veri = await api.klasorler();
   let klasorler = veri.klasorler;
-  // gruplar boşsa ana ekran eskisi gibi tek ızgaradır; en az bir grup varsa bölümlere ayrılır
   let gruplar = veri.gruplar || [];
-  const katli = katliGruplar();
+  // ana ekran sırası: klasör ve grup kimlikleri bir arada; grubun üyeleri listede grubun hemen arkasında durur
+  let sira = veri.sira || [];
 
   const toplamYazi = el('span', { class: 'mono soluk' });
   const izgara = el('div', { class: 'izgara', role: 'list' });
@@ -95,10 +41,12 @@ export async function anaGorunum(ctx) {
     class: 'dugme ana-takvim', type: 'button', title: 'Bu ayın takvimi',
     on: { click: () => ctx.git({ seviye: 1, takvim: true }) },
   }, ikon('takvim'), 'Takvim');
-  const grupDugme = el('button', {
-    class: 'dugme ana-grup', type: 'button', title: 'Klasörleri gruplamak için yeni grup',
-    on: { click: () => grupIslemleri.yeni() },
-  }, ikon('arti'), 'Grup');
+  const duzenleDugme = el('button', {
+    class: 'dugme ana-duzenle', type: 'button', title: 'Klasörleri seçip grupla',
+    on: { click: () => secim.ac() },
+  }, ikon('kalem'), 'Düzenle');
+  const alt = el('footer', { class: 'ana-alt' },
+    el('div', { class: 'ana-alt-normal' }, el('div', { class: 'ana-alt-sol' }, takvimDugme, duzenleDugme), temaDugme));
   const kok = el('section', { class: `gorunum ana ${temaSinifi()}`, 'aria-label': 'Klasörler' },
     el('header', { class: 'ust' },
       el('div', { class: 'marka', text: 'Dijital Masa' }),
@@ -106,60 +54,116 @@ export async function anaGorunum(ctx) {
         yerelMi() && ikonDugme('telefon', 'Telefonu bağla', () => telefonPenceresi()),
         yerelMi() && ikonDugme('depo', 'Depoyu dosya yöneticisinde aç', () => api.depoyuAc().catch(hataBildir)))),
     alan,
-    el('footer', { class: 'ana-alt' }, el('div', { class: 'ana-alt-sol' }, takvimDugme, grupDugme), temaDugme));
+    alt);
 
-  const tumKutular = () => [...izgara.querySelectorAll('.kutu, .kutu-yer')];
+  const tumKutular = () => [...izgara.querySelectorAll('.kutu')];
   /** Durum değişikliğini kareler yerinden kayarak (FLIP) çizer. */
   const gecisle = (degistir) => flip(tumKutular, () => {
     degistir();
     ciz();
   });
 
-  const islemler = {
-    duzenle: (ozet) => klasorPenceresi({
-      baslik: 'Klasörü düzenle', ad: ozet.ad, tur: ozet.tur, sinav: ozet.sinav, dugme: 'Kaydet',
-      kaydet: async (ad, tur, sinav) => {
-        const yeni = await api.guncelle(ozet.id, { ad, tur, sinav });
-        klasorler = klasorler.map((k) => (k.id === yeni.id ? yeni : k));
+  // ---------------------------------------------------------------- sıra ve gruplar
+  /** Ana ekrandaki kareler: grubu olmayan klasörler ve gruplar, `sira` sırasında. */
+  function anaOgeler() {
+    const gecerli = new Set(gruplar.map((g) => g.id));
+    const uyeler = new Map(gruplar.map((g) => [g.id, []]));
+    const ogeler = [];
+    for (const k of klasorler) {
+      if (k.grup && gecerli.has(k.grup)) uyeler.get(k.grup).push(k);
+      else ogeler.push({ tur: 'klasor', id: k.id, ozet: k });
+    }
+    for (const g of gruplar) ogeler.push({ tur: 'grup', id: g.id, grup: g, uyeler: uyeler.get(g.id) });
+    const yer = new Map(sira.map((id, i) => [id, i]));
+    return ogeler.sort((a, b) => (yer.get(a.id) ?? 1e9) - (yer.get(b.id) ?? 1e9));
+  }
+
+  /** Ana ekran sırasını (kimlik listesi) kurar; grup üyeleri grubun hemen arkasına dizilir ve `sira` olur. */
+  function siraKur(anaKimlikler) {
+    sira = anaKimlikler;
+    sira = anaOgeler().flatMap((o) => (o.tur === 'grup' ? [o.id, ...o.uyeler.map((u) => u.id)] : [o.id]));
+  }
+
+  const siraKaydet = () => api.sira(sira).catch(hataBildir);
+
+  const islemler = klasorIslemleri({
+    guncellendi: (yeni) => {
+      klasorler = klasorler.map((k) => (k.id === yeni.id ? { ...k, ...yeni } : k));
+      ciz();
+    },
+    silindi: (ozet) => flip(tumKutular, () => {
+      klasorler = klasorler.filter((k) => k.id !== ozet.id);
+      ciz();
+    }),
+  });
+
+  const grupIslemleri = {
+    adlandir: (grup) => grupAdiPenceresi({
+      baslik: 'Grubu yeniden adlandır', ad: grup.ad,
+      kaydet: async (ad) => {
+        const yeni = await api.grupGuncelle(grup.id, ad);
+        gruplar = gruplar.map((g) => (g.id === grup.id ? { ...g, ad: yeni.ad } : g));
         ciz();
       },
     }),
-    depodaGoster: (ozet) => api.klasoruAc(ozet.id).catch(hataBildir),
-    grupla: (ozet) => gruplaPenceresi({
-      klasor: ozet,
-      gruplar,
-      sec: async ({ grup, yeniAd }) => {
-        let hedef = grup;
-        if (yeniAd) {
-          const yeni = await api.grupOlustur(yeniAd);
-          gruplar = [...gruplar, yeni];
-          hedef = yeni.id;
-        }
-        const guncel = await api.guncelle(ozet.id, { grup: hedef });
-        gecisle(() => {
-          klasorler = klasorler.map((k) => (k.id === ozet.id ? { ...k, ...guncel, grup: hedef } : k));
-        });
-      },
-    }),
-    sil: async (ozet) => {
+    dagit: async (grup) => {
+      const sayi = klasorler.filter((k) => k.grup === grup.id).length;
       const evet = await onayla({
-        baslik: `“${ozet.ad}” silinsin mi?`,
-        metin: 'Klasör ve içindekiler depodaki .cop dizinine taşınır; oradan geri alabilirsin.',
-        evet: 'Sil',
+        baslik: `“${grup.ad}” grubu dağıtılsın mı?`,
+        metin: sayi ? `İçindeki ${sayi} klasör silinmez, ana ekrana döner.` : 'Grup boş.',
+        evet: 'Dağıt',
       });
       if (!evet) return;
       try {
-        await api.sil(ozet.id);
-        flip(tumKutular, () => {
-          klasorler = klasorler.filter((k) => k.id !== ozet.id);
-          ciz();
+        await api.grupSil(grup.id);
+        gecisle(() => {
+          gruplar = gruplar.filter((g) => g.id !== grup.id);
+          klasorler = klasorler.map((k) => (k.grup === grup.id ? { ...k, grup: null } : k));
+          sira = sira.filter((id) => id !== grup.id); // üyeler sırada zaten grubun arkasında: olduğu yerde döner
         });
-        bildir(`“${ozet.ad}” .cop dizinine taşındı`);
       } catch (h) {
         hataBildir(h);
       }
     },
   };
+
+  /** Seçilen klasörleri yeni bir grupta (seçilenlerden ilkinin yerinde) ya da var olan bir grupta toplar. */
+  function grupla(idler) {
+    gruplaPenceresi({
+      gruplar,
+      sayi: idler.length,
+      sec: async ({ grup, yeniAd }) => {
+        const once = anaOgeler().map((o) => o.id);
+        let hedef = grup;
+        let yeni = null;
+        if (yeniAd) {
+          yeni = await api.grupOlustur(yeniAd);
+          hedef = yeni.id;
+        }
+        for (const id of idler) await api.guncelle(id, { grup: hedef });
+        secim.kapat();
+        gecisle(() => {
+          if (yeni) gruplar = [...gruplar, yeni];
+          klasorler = klasorler.map((k) => (idler.includes(k.id) ? { ...k, grup: hedef } : k));
+          const kalan = once.filter((id) => !idler.includes(id));
+          if (yeni) kalan.splice(once.findIndex((id) => idler.includes(id)), 0, yeni.id);
+          siraKur(kalan);
+        });
+        bildir(yeni ? `“${yeni.ad}” grubu kuruldu` : 'Gruba eklendi');
+        await siraKaydet();
+      },
+    });
+  }
+
+  // ---------------------------------------------------------------- düzenleme kipi
+  // yalnız klasörler seçilir; grup kareleri ve ekleme karesi düzenlemede soluk kalır
+  const secim = secimKur({
+    kok,
+    izgara,
+    secilebilir: (kare) => !kare.classList.contains('kutu-grup') && !kare.classList.contains('kutu-ekle'),
+    eylemler: [{ ad: 'Grupla', birincil: true, uygun: (s) => s.length > 0, calistir: grupla }],
+  });
+  alt.append(secim.bar);
 
   const ekleKutu = el('div', { class: 'kutu kutu-ekle', dataset: { id: 'ekle' } },
     el('button', {
@@ -169,9 +173,8 @@ export async function anaGorunum(ctx) {
           baslik: 'Yeni klasör', dugme: 'Oluştur',
           kaydet: async (ad, tur, sinav) => {
             const yeni = await api.olustur(ad, tur, sinav);
-            flip(tumKutular, () => {
+            gecisle(() => {
               klasorler = [...klasorler, yeni];
-              ciz();
             });
           },
         }),
@@ -180,159 +183,9 @@ export async function anaGorunum(ctx) {
 
   const bosNot = el('p', { class: 'ana-bos soluk', text: 'Ders, proje ya da kendine ait bir köşe. İlk klasörünü ekle.' });
 
-  // ---------------------------------------------------------------- gruplar
-  const grupIslemleri = {
-    yeni: () => grupAdiPenceresi({
-      baslik: 'Yeni grup', dugme: 'Oluştur',
-      kaydet: async (ad) => {
-        const grup = await api.grupOlustur(ad);
-        gecisle(() => {
-          gruplar = [...gruplar, grup];
-        });
-      },
-    }),
-    adlandir: (grup) => grupAdiPenceresi({
-      baslik: 'Grubu yeniden adlandır', ad: grup.ad,
-      kaydet: async (ad) => {
-        const yeni = await api.grupGuncelle(grup.id, ad);
-        gruplar = gruplar.map((g) => (g.id === grup.id ? { ...g, ad: yeni.ad } : g));
-        ciz();
-      },
-    }),
-    tasi: async (grup, yon) => {
-      const i = gruplar.findIndex((g) => g.id === grup.id);
-      const j = i + yon;
-      if (i < 0 || j < 0 || j >= gruplar.length) return;
-      const yeni = [...gruplar];
-      [yeni[i], yeni[j]] = [yeni[j], yeni[i]];
-      gecisle(() => {
-        gruplar = yeni;
-      });
-      try {
-        await api.grupSirasi(yeni.map((g) => g.id));
-      } catch (h) {
-        hataBildir(h);
-      }
-    },
-    kaldir: async (grup) => {
-      const sayi = klasorler.filter((k) => k.grup === grup.id).length;
-      const evet = await onayla({
-        baslik: `“${grup.ad}” grubu kaldırılsın mı?`,
-        metin: sayi ? `İçindeki ${sayi} klasör silinmez, grupsuz kalır.` : 'Grup boş.',
-        evet: 'Kaldır',
-      });
-      if (!evet) return;
-      try {
-        await api.grupSil(grup.id);
-        katli.delete(grup.id);
-        katlamaKaydet(katli);
-        gecisle(() => {
-          gruplar = gruplar.filter((g) => g.id !== grup.id);
-          klasorler = klasorler.map((k) => (k.grup === grup.id ? { ...k, grup: null } : k));
-        });
-      } catch (h) {
-        hataBildir(h);
-      }
-    },
-    klasorEkle: (grup) => klasorPenceresi({
-      baslik: `“${grup.ad}” grubuna klasör`, dugme: 'Oluştur',
-      kaydet: async (ad, tur, sinav) => {
-        const yeni = await api.olustur(ad, tur, sinav);
-        const guncel = await api.guncelle(yeni.id, { grup: grup.id });
-        gecisle(() => {
-          klasorler = [...klasorler, { ...yeni, ...guncel, grup: grup.id }];
-        });
-      },
-    }),
-  };
-
-  /** Grubu bu cihazda katlar/açar; katlı grubun kareleri sekme sırasından da çıkar. */
-  function katla(gid, bolum) {
-    const kapanacak = !katli.has(gid);
-    if (kapanacak) katli.add(gid);
-    else katli.delete(gid);
-    katlamaKaydet(katli);
-    bolum.classList.toggle('katli', kapanacak);
-    bolum.querySelector('.grup-ac').setAttribute('aria-expanded', String(!kapanacak));
-    bolum.querySelector('.grup-govde').inert = kapanacak;
-  }
-
-  function grupBolumu(grup, uyeler) {
-    const katliMi = katli.has(grup.id);
-    const govdeId = `grup-govde-${grup.id}`;
-    const ac = el('button', {
-      class: 'grup-ac', type: 'button', 'aria-expanded': String(!katliMi), 'aria-controls': govdeId,
-      on: { click: () => katla(grup.id, bolum) },
-    },
-    el('span', { class: 'grup-ok', 'aria-hidden': 'true' }, ikon('sag')),
-    el('span', { class: 'grup-ad', text: grup.ad, lang: 'tr' }),
-    el('span', { class: 'grup-sayi mono', text: String(uyeler.length) }));
-    const sira = gruplar.findIndex((g) => g.id === grup.id);
-    const menu = el('button', {
-      class: 'ikon-dugme grup-menu', type: 'button', 'aria-label': `${grup.ad} grubu için seçenekler`, title: 'Grup seçenekleri',
-      on: {
-        click: () => menuAc(menu, [
-          { ad: 'Klasör ekle', fn: () => grupIslemleri.klasorEkle(grup) },
-          { ad: 'Yeniden adlandır', fn: () => grupIslemleri.adlandir(grup) },
-          ...(sira > 0 ? [{ ad: 'Yukarı taşı', fn: () => grupIslemleri.tasi(grup, -1) }] : []),
-          ...(sira < gruplar.length - 1 ? [{ ad: 'Aşağı taşı', fn: () => grupIslemleri.tasi(grup, 1) }] : []),
-          { ad: 'Grubu kaldır', fn: () => grupIslemleri.kaldir(grup), tehlikeli: true },
-        ]),
-      },
-    }, ikon('menu'));
-    const kareler = uyeler.length
-      ? uyeler.map((o) => kutuKur(o, islemler))
-      : [el('div', { class: 'kutu-yer', dataset: { id: `yer-${grup.id}` } },
-        el('span', { class: 'kutu-yer-baslik', text: 'Boş grup' }),
-        el('span', { class: 'kutu-yer-not mono soluk', text: 'Klasör menüsünden “Gruba taşı”' }))];
-    const govde = el('div', { class: 'grup-govde', id: govdeId },
-      el('div', { class: 'grup-izgara', role: 'list' }, ...kareler));
-    govde.inert = katliMi;
-    const bolum = el('section', { class: `grup${katliMi ? ' katli' : ''}`, dataset: { grup: grup.id }, 'aria-label': grup.ad },
-      el('header', { class: 'grup-ust' }, ac, menu), govde);
-    return bolum;
-  }
-
-  function grupsuzBolumu(uyeler) {
-    return el('section', { class: 'grup grup-diger', dataset: { grup: '' }, 'aria-label': 'Grupsuz klasörler' },
-      uyeler.length
-        ? el('header', { class: 'grup-ust' },
-          el('div', { class: 'grup-ac grup-ac-sabit' },
-            el('span', { class: 'grup-ad', text: 'Grupsuz' }),
-            el('span', { class: 'grup-sayi mono', text: String(uyeler.length) })))
-        : null,
-      el('div', { class: 'grup-govde' },
-        el('div', { class: 'grup-izgara', role: 'list' }, ...uyeler.map((o) => kutuKur(o, islemler)), ekleKutu)));
-  }
-
-  /** Klasörleri gruplarına ayırır; silinmiş gruba işaret eden klasör grupsuz sayılır. */
-  function bolumle() {
-    const gecerli = new Set(gruplar.map((g) => g.id));
-    return {
-      gruplu: gruplar.map((g) => [g, klasorler.filter((k) => k.grup === g.id)]),
-      grupsuz: klasorler.filter((k) => !k.grup || !gecerli.has(k.grup)),
-    };
-  }
-
   function boyutla() {
-    const n = klasorler.length + 1;
-    // clientWidth/Height: geçişteki scale() dönüşümünden etkilenmeyen yerleşim ölçüsü
-    const width = alan.clientWidth;
-    const height = alan.clientHeight;
-    const pay = parseFloat(getComputedStyle(izgara).paddingLeft) || 48;
-    let yer;
-    if (gruplar.length) {
-      // katlı gruplar da açık sayılır: katlayıp açınca kareler büyüyüp küçülmesin
-      const { gruplu, grupsuz } = bolumle();
-      const sayilar = [...gruplu.map(([, uyeler]) => Math.max(1, uyeler.length)), grupsuz.length + 1];
-      yer = yerlestirGruplu(sayilar, width - pay * 2, height - pay * 2, { bosluk: BOSLUK });
-    } else {
-      yer = yerlestir(n, width - pay * 2, height - pay * 2 - (klasorler.length ? 0 : 56), { bosluk: BOSLUK });
-    }
-    izgara.style.setProperty('--kenar', `${yer.kenar}px`);
-    izgara.style.setProperty('--sutun', String(yer.sutun));
-    izgara.style.setProperty('--bosluk', `${BOSLUK}px`);
-    izgara.classList.toggle('kayiyor', yer.kaydirma);
+    const n = izgara.querySelectorAll(':scope > .kutu').length;
+    izgaraYerlestir(alan, izgara, n, { bosluk: BOSLUK, ayir: izgara.contains(bosNot) ? 56 : 0 });
   }
 
   function ciz() {
@@ -343,16 +196,15 @@ export async function anaGorunum(ctx) {
     const bugun = [tekrar && `${tekrar} tekrar`, hatirlatma && `${hatirlatma} hatırlatma`].filter(Boolean);
     toplamYazi.textContent = [toplam && `${biten}/${toplam} konu`, bugun.length && `bugün ${bugun.join(', ')}`]
       .filter(Boolean).join(' · ');
-    izgara.classList.toggle('gruplu', gruplar.length > 0);
-    if (gruplar.length) {
-      const { gruplu, grupsuz } = bolumle();
-      izgara.replaceChildren(...gruplu.map(([g, uyeler]) => grupBolumu(g, uyeler)), grupsuzBolumu(grupsuz));
-      bosNot.remove();
-    } else {
-      izgara.replaceChildren(...klasorler.map((o) => kutuKur(o, islemler)), ekleKutu);
-      if (!klasorler.length) izgara.append(bosNot);
-      else bosNot.remove();
-    }
+    const ogeler = anaOgeler();
+    izgara.replaceChildren(
+      ...ogeler.map((o) => (o.tur === 'grup' ? grupKutuKur(o.grup, o.uyeler, grupIslemleri) : kutuKur(o.ozet, islemler))),
+      ekleKutu,
+    );
+    if (!ogeler.length) izgara.append(bosNot);
+    else bosNot.remove();
+    duzenleDugme.hidden = !klasorler.length;
+    secim.yenile();
     boyutla();
   }
 
@@ -361,59 +213,48 @@ export async function anaGorunum(ctx) {
   izgara.addEventListener('dragstart', (olay) => {
     const kutu = olay.target.closest?.('.kutu:not(.kutu-ekle)');
     if (!kutu) return;
+    if (secim.acik) { // düzenlemede dokunma seçer, kare yerinden oynatılmaz
+      olay.preventDefault();
+      return;
+    }
     suruklenen = kutu.dataset.id;
     olay.dataTransfer.effectAllowed = 'move';
     olay.dataTransfer.setData('text/x-tezgah', suruklenen);
     requestAnimationFrame(() => kutu.classList.add('suruklenen'));
   });
-  const BIRAKMA = '.kutu:not(.kutu-ekle), .kutu-yer, .grup-ust, .kutu-ekle';
-  const icineMi = (hedef) => !hedef.matches('.kutu:not(.kutu-ekle)');
   izgara.addEventListener('dragover', (olay) => {
     if (!suruklenen) return;
-    const hedef = olay.target.closest(BIRAKMA);
+    const hedef = olay.target.closest('.kutu:not(.kutu-ekle)');
     if (!hedef || hedef.dataset.id === suruklenen) return;
     olay.preventDefault();
-    izgara.querySelectorAll('.hedef-once, .hedef-sonra, .hedef-icine')
-      .forEach((k) => k.classList.remove('hedef-once', 'hedef-sonra', 'hedef-icine'));
-    if (icineMi(hedef)) {
-      hedef.classList.add('hedef-icine');
-      return;
-    }
     const r = hedef.getBoundingClientRect();
     const once = olay.clientX < r.left + r.width / 2;
+    izgara.querySelectorAll('.hedef-once, .hedef-sonra').forEach((k) => k.classList.remove('hedef-once', 'hedef-sonra'));
     hedef.classList.add(once ? 'hedef-once' : 'hedef-sonra');
   });
   izgara.addEventListener('drop', async (olay) => {
     if (!suruklenen) return;
     olay.preventDefault();
-    const hedef = olay.target.closest(BIRAKMA);
+    const hedef = olay.target.closest('.kutu:not(.kutu-ekle)');
     const kaynakId = suruklenen;
     suruklenen = null;
     if (!hedef || hedef.dataset.id === kaynakId) return;
     const once = hedef.classList.contains('hedef-once');
-    const tasinan = klasorler.find((k) => k.id === kaynakId);
-    // gruplu görünümde bırakılan bölüm klasörün yeni grubudur ("" bölümü: grupsuz)
-    const hedefGrup = gruplar.length ? (hedef.closest('.grup')?.dataset.grup || null) : (tasinan.grup ?? null);
-    const grupDegisti = (tasinan.grup || null) !== hedefGrup;
+    const ogeler = anaOgeler();
+    const tasinan = ogeler.find((o) => o.id === kaynakId);
+    if (!tasinan) return;
+    const kalan = ogeler.filter((o) => o.id !== kaynakId).map((o) => o.id);
+    kalan.splice(kalan.indexOf(hedef.dataset.id) + (once ? 0 : 1), 0, kaynakId);
     flip(tumKutular, () => {
-      const kalan = klasorler.filter((k) => k.id !== kaynakId);
-      const yeni = { ...tasinan, grup: hedefGrup };
-      if (icineMi(hedef)) kalan.push(yeni); // grubun sonuna
-      else kalan.splice(kalan.findIndex((k) => k.id === hedef.dataset.id) + (once ? 0 : 1), 0, yeni);
-      klasorler = kalan;
+      siraKur(kalan);
       ciz();
     });
-    try {
-      if (grupDegisti) await api.guncelle(kaynakId, { grup: hedefGrup });
-      await api.sira(klasorler.map((k) => k.id));
-    } catch (h) {
-      hataBildir(h);
-    }
+    await siraKaydet();
   });
   izgara.addEventListener('dragend', () => {
     suruklenen = null;
-    izgara.querySelectorAll('.suruklenen, .hedef-once, .hedef-sonra, .hedef-icine')
-      .forEach((k) => k.classList.remove('suruklenen', 'hedef-once', 'hedef-sonra', 'hedef-icine'));
+    izgara.querySelectorAll('.suruklenen, .hedef-once, .hedef-sonra')
+      .forEach((k) => k.classList.remove('suruklenen', 'hedef-once', 'hedef-sonra'));
   });
 
   const gozcu = new ResizeObserver(() => boyutla());
@@ -423,16 +264,20 @@ export async function anaGorunum(ctx) {
   return {
     el: kok,
     rota: { seviye: 0 },
-    kaynak: (rota) => (rota.takvim ? takvimDugme : izgara.querySelector(`.kutu[data-id="${rota.klasor}"]`)),
+    kaynak: (rota) => (rota.takvim ? takvimDugme : izgara.querySelector(`.kutu[data-id="${rota.klasor || rota.grup}"]`)),
     odak: () => {
       if (ctx.sonTakvim) {
         takvimDugme.focus({ preventScroll: true });
         return;
       }
-      const son = ctx.sonKlasor && izgara.querySelector(`.kutu[data-id="${ctx.sonKlasor}"] .kutu-bag`);
+      const sonId = ctx.sonGrup || ctx.sonKlasor;
+      const son = sonId && izgara.querySelector(`.kutu[data-id="${sonId}"] .kutu-bag`);
       (son || izgara.querySelector('.kutu-bag'))?.focus({ preventScroll: true });
     },
     eklendi: boyutla,
-    yik: () => gozcu.disconnect(),
+    yik: () => {
+      gozcu.disconnect();
+      secim.yik();
+    },
   };
 }

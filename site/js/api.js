@@ -192,7 +192,6 @@ export const api = {
   grupOlustur: (ad) => istek('POST', '/api/gruplar', { ad, id: kimlik() }, { aciklama: `"${ad}" grubu` }),
   grupGuncelle: (gid, ad) => istek('PATCH', `/api/gruplar/${encodeURIComponent(gid)}`, { ad }, { aciklama: 'Grup adı' }),
   grupSil: (gid) => istek('DELETE', `/api/gruplar/${encodeURIComponent(gid)}`, {}, { aciklama: 'Grup kaldırma' }),
-  grupSirasi: (sira) => istek('PUT', '/api/gruplar/sira', { sira }, { aciklama: 'Grup sırası' }),
   detay: (id) => istek('GET', k(id)),
   konular: (id, konular) => istek('PUT', `${k(id)}/konular`, { konular }, { aciklama: 'Konular' }),
   notlar: (id, notlar) => istek('PUT', `${k(id)}/notlar`, { notlar }, { aciklama: 'Notlar' }),

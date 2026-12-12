@@ -67,6 +67,7 @@ function listeyeUygula(oge, veri) {
   if (oge.yol === '/api/sira') {
     const yer = new Map(oge.govde.sira.map((id, i) => [id, i]));
     veri.klasorler.sort((a, b) => (yer.get(a.id) ?? 1e9) - (yer.get(b.id) ?? 1e9));
+    veri.sira = oge.govde.sira;
     return veri;
   }
   const ozet = kid && veri.klasorler.find((k) => k.id === kid);
@@ -88,14 +89,12 @@ function gruplaraUygula(oge, veri) {
   const gid = decodeURIComponent(oge.yol.slice('/api/gruplar/'.length));
   if (oge.yol === '/api/gruplar' && oge.yontem === 'POST') {
     if (!gruplar.some((g) => g.id === oge.govde.id)) gruplar.push({ id: oge.govde.id, ad: oge.govde.ad.trim() });
-  } else if (oge.yol === '/api/gruplar/sira') {
-    const yer = new Map(oge.govde.sira.map((id, i) => [id, i]));
-    gruplar.sort((a, b) => (yer.get(a.id) ?? 1e9) - (yer.get(b.id) ?? 1e9));
   } else if (oge.yontem === 'PATCH') {
     const grup = gruplar.find((g) => g.id === gid);
     if (grup) grup.ad = oge.govde.ad.trim();
   } else if (oge.yontem === 'DELETE') {
     veri.gruplar = gruplar.filter((g) => g.id !== gid);
+    veri.sira = (veri.sira || []).filter((id) => id !== gid); // üyeler sırada grubun arkasında: olduğu yerde döner
     for (const k of veri.klasorler) if (k.grup === gid) k.grup = null;
   }
   return veri;
@@ -191,7 +190,6 @@ export function yerelYanit(oge, ham) {
   if (oge.yol === '/api/klasorler') return ozetYap(oge.govde);
   if (oge.yol === '/api/sira') return { sira: oge.govde.sira };
   if (oge.yol === '/api/gruplar') return { id: oge.govde.id, ad: oge.govde.ad.trim() };
-  if (oge.yol === '/api/gruplar/sira') return { sira: oge.govde.sira };
   if (oge.yol.startsWith('/api/gruplar/') && oge.yontem === 'PATCH') {
     return { id: decodeURIComponent(oge.yol.slice('/api/gruplar/'.length)), ad: oge.govde.ad.trim() };
   }

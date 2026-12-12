@@ -17,9 +17,59 @@
   gap: var(--b2);
 }
 
-.ana-grup svg {
+.ana-duzenle svg {
   width: 16px;
   height: 16px;
+}
+
+.ana-alt-normal,
+.secim-bar {
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--b3);
+}
+
+.ana-alt-normal {
+  display: flex;
+}
+
+/* düzenleme kipinde altlıkta Takvim/Düzenle yerine seçim çubuğu durur */
+.secim-bar {
+  display: none;
+}
+
+.duzenleme .ana-alt-normal {
+  display: none;
+}
+
+.duzenleme .secim-bar {
+  display: flex;
+  animation: secim-gir var(--sure-orta) var(--egri-cikis);
+}
+
+.secim-eylemler {
+  display: flex;
+  gap: var(--b2);
+}
+
+.secim-sayac {
+  flex: 1;
+  font-size: var(--t-xs);
+  text-align: center;
+  color: var(--soluk);
+}
+
+.secim-bar .dugme:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+@keyframes secim-gir {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 .ana-takvim svg {

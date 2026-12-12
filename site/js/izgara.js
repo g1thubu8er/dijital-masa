@@ -28,35 +28,17 @@ export function yerlestir(n, W, H, { bosluk = 16, enKucuk = 148, enBuyuk = 420 }
 }
 
 /**
- * Gruplu yerleşim: her grup kendi satırından başlar, bütün gruplar aynı kenar ve sütunla hizalanır.
- * sayilar: grup başına kare sayısı; baslik: bir grubun başlık + iç boşluk yüksekliği; araBosluk: gruplar arası.
+ * Izgarayı kendi alanına göre boyutlandırır: kare kenarı ve sütun sayısı CSS değişkeni olarak yazılır.
+ * n: kare sayısı (ekleme karesi dahil); ayir: dikeyde ayrılacak ek yer (boş ekrandaki ipucu için).
  */
-export function yerlestirGruplu(sayilar, W, H, {
-  bosluk = 16, baslik = 56, araBosluk = 32, enKucuk = 148, enBuyuk = 300,
-} = {}) {
-  const gruplar = sayilar.map((n) => Math.max(0, n));
-  const dolu = gruplar.filter((n) => n > 0);
-  const enCok = Math.max(1, ...dolu);
-  const sabit = gruplar.length * baslik + Math.max(0, gruplar.length - 1) * araBosluk;
-  let en = { kenar: 0, sutun: 1 };
-  for (let sutun = 1; sutun <= enCok; sutun += 1) {
-    const satir = Math.max(1, dolu.reduce((t, n) => t + Math.ceil(n / sutun), 0));
-    const icBosluk = dolu.reduce((t, n) => t + (Math.ceil(n / sutun) - 1) * bosluk, 0);
-    const kenar = Math.min((W - (sutun - 1) * bosluk) / sutun, (H - sabit - icBosluk) / satir);
-    if (kenar > en.kenar + 0.5) en = { kenar, sutun };
-  }
-  let { kenar, sutun } = en;
-  kenar = Math.min(kenar, enBuyuk);
-  let kaydirma = false;
-  if (kenar < enKucuk) {
-    // hepsi sığmıyor, sayfa kayacak: kareler genişliği doldurmak için şişmesin, rahat bir boyda
-    // kalsın (ekran yüksekliğinin üçte biri kadar; dar ekranda en az iki sütun)
-    const hedef = Math.max(enKucuk, Math.min(220, H * 0.34, (W - bosluk) / 2));
-    sutun = Math.max(1, Math.min(enCok, Math.floor((W + bosluk) / (hedef + bosluk))));
-    kenar = Math.min(enBuyuk, hedef * 1.2, (W - (sutun - 1) * bosluk) / sutun);
-    kaydirma = true;
-  }
-  return { kenar: Math.floor(kenar), sutun, kaydirma };
+export function izgaraYerlestir(alan, izgara, n, { bosluk = 16, ayir = 0 } = {}) {
+  // clientWidth/Height: geçişteki scale() dönüşümünden etkilenmeyen yerleşim ölçüsü
+  const pay = parseFloat(getComputedStyle(izgara).paddingLeft) || 48;
+  const yer = yerlestir(n, alan.clientWidth - pay * 2, alan.clientHeight - pay * 2 - ayir, { bosluk });
+  izgara.style.setProperty('--kenar', `${yer.kenar}px`);
+  izgara.style.setProperty('--sutun', String(yer.sutun));
+  izgara.style.setProperty('--bosluk', `${bosluk}px`);
+  izgara.classList.toggle('kayiyor', yer.kaydirma);
 }
 
 /** FLIP: değişiklikten önceki konumları ölçer, değişiklik sonrası farkı canlandırır. */
