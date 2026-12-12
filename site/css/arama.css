@@ -137,6 +137,12 @@ dialog.pencere.arama {
   background: color-mix(in srgb, var(--murekkep) 10%, var(--zemin));
 }
 
+/* PDF'in içinden gelen sonuçlar yerel sonuçlardan ince bir çizgiyle ayrılır */
+.arama-satir + .arama-pdf-ilk {
+  margin-top: var(--b2);
+  border-top: 1px solid var(--cizgi);
+}
+
 .arama-rozet {
   grid-area: rozet;
   justify-self: start;

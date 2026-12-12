@@ -5,6 +5,7 @@
 import { api } from '../api.js';
 import { el, govde as adGovde, hataBildir, ikon, ikonDugme, onayla, yaziAlanindaMi } from '../ortak.js';
 import { KABUL, birakmaAlani, dosyaSec, dosyalariYukle } from '../yukleyici.js';
+import { dokunmatikMi, fotografCek } from '../yakala.js';
 
 /** En uzun süredir görülmeyen (hiç görülmeyen önce) görsel. */
 export function sirasiGelen(ogeler) {
@@ -144,7 +145,11 @@ export default {
         },
       },
     }, ikon('karistir'), 'Karşıma getir');
-    ctx.ustSag.append(karsimaGetir,
+    const cekDugme = dokunmatikMi() && el('button', {
+      class: 'dugme', type: 'button', title: 'Kamerayla fotoğraf çek',
+      on: { click: async () => { if ((await fotografCek(k.id)).length) { await ctx.yenile(); ciz(); } } },
+    }, ikon('kamera'), 'Çek');
+    ctx.ustSag.append(karsimaGetir, cekDugme,
       el('button', { class: 'dugme dugme-birincil', type: 'button', on: { click: () => dosyaSec(KABUL.gorsel, yukle) } }, ikon('yukle'), 'Yükle'));
     govde.append(bos, pano);
     const kaldir = birakmaAlani(govde, yukle);

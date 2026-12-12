@@ -496,3 +496,30 @@
     min-height: 220px;
   }
 }
+
+/* ------------------------------------------------ hızlı yakalama (yakala.js; yalnız dokunmatik cihaz) */
+.yakala {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(var(--b4), env(safe-area-inset-bottom));
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  gap: var(--b3);
+  pointer-events: none; /* aradaki boşluk altındaki kartlara dokunmayı engellemesin */
+}
+
+.yakala-dugme {
+  pointer-events: auto;
+  min-width: 132px;
+  height: var(--dokunma);
+  box-shadow: 0 6px 22px color-mix(in srgb, var(--murekkep) 22%, transparent);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  /* çubuk son kartı örtmesin */
+  .klasor .tezgah {
+    padding-bottom: calc(var(--dokunma) + var(--b6));
+  }
+}

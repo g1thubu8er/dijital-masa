@@ -267,6 +267,22 @@
   animation: satir-gel var(--sure-orta) var(--egri-cikis) both;
 }
 
+/* yinelenen hatırlatmada kutucuğun yeri: aynı ölçü, tekrar simgesi */
+.ta-yinele {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--dokunma);
+  height: var(--dokunma);
+  margin: calc(var(--b1) * -1) 0;
+  color: var(--soluk);
+}
+
+.ta-yinele svg {
+  width: 18px;
+  height: 18px;
+}
+
 .ta-satir.bitti .ta-metin {
   color: var(--soluk);
   text-decoration: line-through;

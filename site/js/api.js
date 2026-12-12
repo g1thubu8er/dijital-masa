@@ -202,8 +202,23 @@ export const api = {
   odak: (id, dakika, konu = null) => istek('POST', `${k(id)}/odak`, { dakika, konu }, { aciklama: 'Odak süresi' }),
   yedek: () => istek('GET', '/api/yedek'),
   takvim: (bas, bit) => istek('GET', `/api/takvim?bas=${encodeURIComponent(bas)}&bit=${encodeURIComponent(bit)}`),
-  hatirlatmaEkle: (id, metin, zaman) => istek('POST', `${k(id)}/hatirlatmalar`, { metin, zaman, id: kimlik() },
+  hatirlatmaEkle: (id, metin, zaman, yinele = '') => istek('POST', `${k(id)}/hatirlatmalar`,
+    { metin, zaman, id: kimlik(), ...(yinele ? { yinele } : {}) },
     { aciklama: `"${metin}" hatırlatması`, klasor: klasorAdi(id) }),
+  /** PDF içinde arama: sunucu sayfa metnini tarar. Önbelleğe girmez (sorgu başına değişir); bilgisayar kapalıysa hata. */
+  pdfAra: async (sorgu) => {
+    let yanit = null;
+    try {
+      yanit = await sinirliFetch(`${sunucuKoku()}/api/arama/pdf?q=${encodeURIComponent(sorgu)}`,
+        { headers: { ...BASLIK, ...yetkiBasliklari() } });
+    } catch { /* aşağıda: ulaşılamadı */ }
+    if (!yanit || ulasilamaz(yanit)) throw ulasilamadiHatasi();
+    const veri = await yanit.json().catch(() => ({}));
+    if (!yanit.ok) throw new Error(veri.hata || `İstek başarısız (${yanit.status})`);
+    return veri;
+  },
+  hatirlatmaErtele: (id, hid, zaman) => istek('PATCH', `${k(id)}/hatirlatmalar/${encodeURIComponent(hid)}`, { zaman },
+    { aciklama: 'Hatırlatma ertelendi' }),
   hatirlatmaBitti: (id, hid, bitti) => istek('PATCH', `${k(id)}/hatirlatmalar/${encodeURIComponent(hid)}`, { bitti },
     { aciklama: 'Hatırlatma durumu' }),
   klasoruAc: (id, kategori = null) => istek('POST', `${k(id)}/ac`, { kategori }, { kuyruksuz: true }),

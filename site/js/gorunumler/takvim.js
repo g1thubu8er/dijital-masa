@@ -9,6 +9,7 @@ import {
   AYLAR, GUNLER, GUNLER_KISA, ayIzgarasi, gunOku, haftaGunu, isoGun, saatSecici,
 } from '../tarihsecici.js';
 import { temaSinifi } from '../tema.js';
+import { yineleEtiketi } from '../yinele.js';
 
 const TAM_ODAK_DK = 180; // bu kadar çalışılan gün en koyu tonu alır
 
@@ -143,6 +144,12 @@ export async function takvimGorunum(ctx) {
     const goreli = { 0: 'Bugün', 1: 'Yarın', '-1': 'Dün' }[fark] || (fark > 0 ? `${fark} gün sonra` : `${-fark} gün önce`);
 
     const hatirlatmalar = g.hatirlatma.map((h) => {
+      if (h.yinele && !h.bitti) { // yinelenen hatırlatma bu gün için "yapıldı" olmaz; klasör panelinden sıradakine geçirilir
+        return el('li', { class: 'ta-satir' },
+          el('span', { class: 'ta-yinele', role: 'img', 'aria-label': `Yinelenir: ${yineleEtiketi(h.yinele)}`, title: yineleEtiketi(h.yinele) }, ikon('tekrar')),
+          el('span', { class: 'ta-metin' }, el('span', { class: 'mono', text: saatYaz(h.zaman) }), ' ', h.metin),
+          klasorBag(h.kid, h.klasor));
+      }
       const kutucuk = el('button', {
         class: 'kutucuk', type: 'button', role: 'checkbox', 'aria-checked': String(Boolean(h.bitti)),
         'aria-label': `${h.metin}: ${h.bitti ? 'yapıldı' : 'yapılmadı'}`,

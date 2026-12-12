@@ -8,6 +8,7 @@ import { PANELLER, PANEL_SIRASI } from '../paneller/index.js';
 import { ilerleme, sinavYazisi } from '../tekrar.js';
 import { temaSinifi } from '../tema.js';
 import { birakmaAlani, dosyalariYukle } from '../yukleyici.js';
+import { yakalamaCubugu } from '../yakala.js';
 
 export async function klasorGorunum(klasorId, ctx) {
   let klasor = await api.detay(klasorId);
@@ -28,6 +29,17 @@ export async function klasorGorunum(klasorId, ctx) {
         ikonDugme('ara', 'Ara (Ctrl+K)', () => ctx.ara()),
         yerelMi() && ikonDugme('depo', 'Klasörü dosya yöneticisinde aç', () => api.klasoruAc(klasorId).catch(hataBildir)))),
     izgara,
+    yakalamaCubugu(klasorId, {
+      ses: () => { ctx.hemenKayit = true; ctx.git({ seviye: 2, klasor: klasorId, panel: 'ses' }); },
+      yuklendi: async () => {
+        try {
+          klasor = await api.detay(klasorId);
+          ciz();
+        } catch (h) {
+          hataBildir(h);
+        }
+      },
+    }),
     el('div', { class: 'birakma-ipucu', 'aria-hidden': 'true' }, el('span', { text: 'Bırak: türüne göre yerleşir' })));
 
   function ciz() {

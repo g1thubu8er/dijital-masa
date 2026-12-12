@@ -24,7 +24,10 @@ export async function panelGorunum(klasorId, panelAdi, ctx) {
       ustSag),
     govde);
 
+  const hemenKayit = ctx.hemenKayit; // yakala.js: yalnız bu açılışa özel
+  ctx.hemenKayit = false;
   const kurulu = panel.kur(govde, klasor, {
+    hemenKayit,
     ustSag,
     yenile: async () => Object.assign(klasor, await api.detay(klasorId)),
     git: ctx.git,
@@ -38,6 +41,7 @@ export async function panelGorunum(klasorId, panelAdi, ctx) {
     if (!h || h.klasor !== klasorId || h.panel !== panelAdi) return;
     ctx.aramaHedefi = null;
     hedefiGoster(govde, h);
+    kurulu.hedef?.(h); // panelin kendi ayrıntısı (ör. PDF: dosyayı ve sayfayı aç)
   };
   window.addEventListener('dm:arama-hedef', hedefeGit);
 

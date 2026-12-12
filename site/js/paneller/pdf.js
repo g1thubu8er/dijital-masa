@@ -40,7 +40,7 @@ export default {
       el('span', { text: 'Dosyaları bu alana bırak ya da Yükle’ye bas.' }));
     const yerlesim = el('div', { class: 'pdf-yerlesim' }, el('aside', { class: 'pdf-yan' }, liste), okuyucu);
 
-    function ac(ad) {
+    function ac(ad, sayfa = null) {
       secili = ad;
       sessionStorage.setItem(anahtar, ad);
       liste.querySelectorAll('[aria-current]').forEach((s) => s.removeAttribute('aria-current'));
@@ -49,7 +49,14 @@ export default {
       okuyucuEylem.replaceChildren(
         ikonDugme('disari', 'Varsayılan PDF uygulamasında aç', () => api.ogeAc(k.id, 'pdf', ad).catch(hataBildir)),
         ikonDugme('sil', 'PDF’i sil', () => sil(ad)));
-      cerceve.src = `${api.ogeUrl(k.id, 'pdf', ad)}#view=FitH&navpanes=0`;
+      const adres = `${api.ogeUrl(k.id, 'pdf', ad)}#${sayfa ? `page=${sayfa}&` : ''}view=FitH&navpanes=0`;
+      if (sayfa && cerceve.getAttribute('src')) {
+        // yalnız "#..." kısmı değişen adres belge yeniden yüklemez: sayfa atlaması için boşaltıp yeniden yükle
+        cerceve.src = 'about:blank';
+        requestAnimationFrame(() => { cerceve.src = adres; });
+      } else {
+        cerceve.src = adres;
+      }
     }
 
     function ciz() {
@@ -98,6 +105,8 @@ export default {
     ciz();
     return {
       odak: () => liste.querySelector('[aria-current] button, [aria-current]')?.focus({ preventScroll: true }),
+      /** Aramadan gelindi (panel.js): aranan PDF'i, sonuç sayfasında aç. */
+      hedef: (h) => { if (h.ad && k.ogeler.pdf.some((o) => o.ad === h.ad)) ac(h.ad, h.sayfa); },
       yik: kaldir,
     };
   },

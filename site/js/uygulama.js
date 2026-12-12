@@ -34,6 +34,7 @@ const ctx = {
   geri,
   ara: () => aramaAc(ctx),
   aramaHedefi: null, // arama sonucundan açılan panelde öne çıkarılacak öge (panel.js)
+  hemenKayit: false, // hızlı yakalamadan açılan Ses paneli kaydı hemen başlatır (yakala.js, panel.js)
 };
 
 let aktif = null;

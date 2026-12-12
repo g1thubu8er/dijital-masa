@@ -41,6 +41,8 @@ const IKONLAR = {
   ara: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
   oynat: '<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" fill="currentColor"/>',
   duraklat: '<rect x="6.5" y="4" width="3" height="16" rx="1" fill="currentColor"/><rect x="14.5" y="4" width="3" height="16" rx="1" fill="currentColor"/>',
+  kamera: '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',
+  mikrofon: '<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',
   kayit: '<circle cx="12" cy="12" r="5.5" fill="currentColor"/>',
   dur: '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>',
   yukle: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',

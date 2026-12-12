@@ -1020,6 +1020,38 @@
   text-decoration-thickness: 1px;
 }
 
+/* tekrar seçici: formun alt satırında, bütün genişlikte */
+.hatirlatma-tekrar-alan {
+  grid-column: 1 / -1;
+}
+
+.hatirlatma-tekrar {
+  align-self: start;
+  justify-self: start;
+  width: fit-content;
+}
+
+.hatirlatma-meta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--b3);
+}
+
+.hatirlatma-yinele {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--b1);
+  font-size: var(--t-xs);
+  color: var(--soluk);
+}
+
+.hatirlatma-yinele svg {
+  width: 14px;
+  height: 14px;
+}
+
 .hatirlatma-bitenler summary {
   min-height: var(--dokunma);
   display: flex;
@@ -1033,4 +1065,30 @@
     grid-template-columns: 1fr;
     align-items: stretch;
   }
+
+  .hatirlatma-tekrar {
+    display: flex;
+    width: 100%;
+  }
+
+  .hatirlatma-tekrar label {
+    flex: 1;
+    min-width: 0;
+    padding: 0 var(--b2);
+    white-space: nowrap;
+  }
+
+  /* dar ekranda metin üstte, vakit ve tekrar altta: uzun metin ezilmesin */
+  .hatirlatma {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "kutu metin sil" "kutu meta sil";
+    align-items: center;
+    padding-block: var(--b2);
+  }
+
+  .hatirlatma > .kutucuk { grid-area: kutu; }
+  .hatirlatma > .hatirlatma-metin { grid-area: metin; }
+  .hatirlatma > .hatirlatma-meta { grid-area: meta; }
+  .hatirlatma > .ikon-dugme { grid-area: sil; }
 }

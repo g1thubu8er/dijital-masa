@@ -12,6 +12,9 @@ import { azHareket, el, ikon, pencereKur, tarihYaz } from './ortak.js';
 
 const GOSTER = 60; // en çok bu kadar satır çizilir; fazlası "daralt" uyarısıyla belirtilir
 const OZET_UZUNLUK = 150; // not sonuçlarında eşleşmenin çevresinden gösterilen metin
+const PDF_BEKLEME_MS = 350; // yazmayı bıraktıktan sonra PDF içi arama sorulur
+const PDF_YENIDEN_MS = 2500; // PDF'ler hâlâ okunuyorsa bu aralıkla yeniden sorulur
+const PDF_AZAMI_DENEME = 40;
 
 /** Süzgeç etiketleri. benzer: "#..." yazılırken bu adlarla da tanınır. */
 export const ETIKETLER = [
@@ -204,6 +207,9 @@ export function aramaAc(ctx) {
   const secili = new Set(); // düğmeyle seçilen etiketler
   let satirlar = []; // ekrandaki sonuçlar
   let aktif = 0;
+  let pdfSonuc = null; // son PDF içi arama: { sorgu, veri } (sunucu yanıtı)
+  let pdfSayac = 0; // eski yanıtlar yeni sorguyu ezmesin
+  let pdfZamanlayici = null;
 
   const girdi = el('input', {
     class: 'arama-girdi', type: 'text', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'arama-sonuclari',
@@ -230,7 +236,7 @@ export function aramaAc(ctx) {
   pencere.classList.add('arama');
   pencere.setAttribute('aria-label', 'Genel arama');
   acik = pencere;
-  pencere.addEventListener('close', () => { acik = null; });
+  pencere.addEventListener('close', () => { acik = null; pdfSayac += 1; clearTimeout(pdfZamanlayici); });
   kapat.addEventListener('click', () => pencere.close());
 
   function etiketDegistir(ad) {
@@ -242,6 +248,7 @@ export function aramaAc(ctx) {
     } else if (secili.has(ad)) secili.delete(ad);
     else secili.add(ad);
     yenile();
+    pdfIste(); // 'Belge' seçilip kaldırılınca PDF içi arama da açılır/kapanır
     girdi.focus({ preventScroll: true });
   }
 
@@ -258,13 +265,22 @@ export function aramaAc(ctx) {
   function git(r) {
     const adres = sonucAdresi(r);
     const panel = TURLER[r.t].panel;
-    ctx.aramaHedefi = panel ? { klasor: r.k, panel, i: r.i, ad: r.ad } : null;
+    ctx.aramaHedefi = panel ? { klasor: r.k, panel, i: r.i, ad: r.ad, sayfa: r.sayfa } : null;
     pencere.close();
     if (location.hash === adres) window.dispatchEvent(new Event('dm:arama-hedef')); // zaten orada: yalnız öne çıkar
     else location.hash = adres;
   }
 
   function satirKur(r, kelimeler, i) {
+    if (r.icerik) { // PDF'in içinden bir sayfa: parça sunucudan gelir, vurgu aralıkları da
+      return el('li', {
+        class: `arama-satir${r.ilk ? ' arama-pdf-ilk' : ''}`, id: `arama-s${i}`, role: 'option', 'aria-selected': 'false',
+        on: { click: () => git(r), pointermove: () => { if (aktif !== i) sec(i); } },
+      },
+      el('span', { class: 'arama-rozet mono', text: `PDF s.${r.sayfa}` }),
+      el('span', { class: 'arama-metin', lang: 'tr' }, ...vurgula(r.m, r.aralik)),
+      el('span', { class: 'arama-baglam mono', text: r.baglam }));
+    }
     const tur = TURLER[r.t];
     const kes = r.t === 'not' ? ozetKes(r.m, kelimeler) : { metin: r.m, aralik: vurguAraliklari(r.m, kelimeler) };
     return el('li', {
@@ -276,8 +292,35 @@ export function aramaAc(ctx) {
     r.baglam && el('span', { class: 'arama-baglam mono', text: r.baglam }));
   }
 
-  /** Sorguya göre sonuçları (ve etiket sayılarını) yeniden çizer. */
-  function yenile() {
+  /** Sunucudan gelen PDF içi sonuçları arama satırlarına çevirir (yalnız şu anki sorguya ait olanlar). */
+  function pdfSatirlari(kelimeler, etkin) {
+    if (!pdfSonuc || pdfSonuc.sorgu !== kelimeler.join(' ') || (etkin.size && !etkin.has('belge'))) return [];
+    const klasorler = new Map(kayitlar.filter((r) => r.t === 'klasor').map((r) => [r.k, r]));
+    const satirlar = (pdfSonuc.veri.sonuclar || []).filter((s) => klasorler.has(s.k)).map((s) => {
+      const k = klasorler.get(s.k);
+      return {
+        t: 'pdf', icerik: true, k: s.k, g: k.g, ad: s.ad, sayfa: s.sayfa, m: s.parca, aralik: s.aralik,
+        baglam: [k.baglam, k.m, s.ad].filter(Boolean).join(' › '),
+      };
+    });
+    if (satirlar.length) satirlar[0].ilk = true;
+    return satirlar;
+  }
+
+  /** Durum satırının PDF içi aramaya ait eki (okunuyor, metin yok, ulaşılamadı). */
+  function pdfEki(kelimeler) {
+    if (durum.dataset.pdfMesaj) return ` · ${durum.dataset.pdfMesaj}`;
+    if (!pdfSonuc || pdfSonuc.sorgu !== kelimeler.join(' ')) return '';
+    const d = pdfSonuc.veri;
+    if (d.arac === false) return ' · PDF içi arama kapalı (pdftotext kurulu değil)';
+    const parca = [];
+    if (d.bekleyen > 0) parca.push(`${d.bekleyen} PDF okunuyor…`);
+    if (d.metinsiz > 0) parca.push(`${d.metinsiz} PDF’de metin yok (taranmış)`);
+    return parca.length ? ` · ${parca.join(' · ')}` : '';
+  }
+
+  /** Sorguya göre sonuçları (ve etiket sayılarını) yeniden çizer. korusun: seçili satır yerinde kalsın. */
+  function yenile(korusun = false) {
     const { kelimeler, yazilan } = sorguCoz(girdi.value);
     const etkin = new Set([...secili, ...yazilan]);
     let eslesen;
@@ -285,8 +328,10 @@ export function aramaAc(ctx) {
     else if (etkin.size) eslesen = kayitlar; // yalnız etiket: o türün hepsi
     else eslesen = kayitlar.filter((r) => r.t === 'grup' || r.t === 'klasor'); // boş arama: klasörlere hızlı geçiş
 
+    const pdfSatir = pdfSatirlari(kelimeler, etkin);
     const sayilar = new Map();
     for (const r of eslesen) sayilar.set(TURLER[r.t].etiket, (sayilar.get(TURLER[r.t].etiket) || 0) + 1);
+    if (pdfSatir.length) sayilar.set('belge', (sayilar.get('belge') || 0) + pdfSatir.length);
     for (const [ad, dugme] of etiketDugmeleri) {
       dugme.setAttribute('aria-pressed', String(etkin.has(ad)));
       dugme.querySelector('.arama-sayi').textContent = kelimeler.length || etkin.size ? String(sayilar.get(ad) || 0) : '';
@@ -295,19 +340,52 @@ export function aramaAc(ctx) {
 
     const sonuc = etkin.size ? eslesen.filter((r) => etkin.has(TURLER[r.t].etiket)) : eslesen;
     const gosterilen = sonuc.slice(0, GOSTER);
-    satirlar = gosterilen;
-    liste.replaceChildren(...gosterilen.map((r, i) => satirKur(r, kelimeler, i)));
-    aktif = 0;
-    if (gosterilen.length) sec(0);
+    satirlar = [...gosterilen, ...pdfSatir];
+    liste.replaceChildren(...satirlar.map((r, i) => satirKur(r, kelimeler, i)));
+    aktif = korusun ? Math.min(aktif, Math.max(0, satirlar.length - 1)) : 0;
+    if (satirlar.length) sec(aktif);
     else girdi.removeAttribute('aria-activedescendant');
 
+    const toplam = sonuc.length + pdfSatir.length;
     if (!kayitlar.length) durum.textContent = durum.dataset.mesaj || 'Dizin yükleniyor…';
     else if (!kelimeler.length && !etkin.size) durum.textContent = gosterilen.length ? 'Klasörler ve gruplar · yazarak ara' : 'Henüz klasör yok';
-    else if (!sonuc.length) durum.textContent = 'Sonuç yok';
-    else durum.textContent = sonuc.length > GOSTER ? `${sonuc.length} sonuç · ilk ${GOSTER} gösteriliyor, aramayı daralt` : `${sonuc.length} sonuç`;
+    else if (!toplam) durum.textContent = `Sonuç yok${pdfEki(kelimeler)}`;
+    else {
+      const taban = sonuc.length > GOSTER ? `${toplam} sonuç · ilk ${GOSTER} gösteriliyor, aramayı daralt` : `${toplam} sonuç`;
+      durum.textContent = taban + (pdfSatir.length ? ` · ${pdfSatir.length} PDF içinde` : '') + pdfEki(kelimeler);
+    }
   }
 
-  girdi.addEventListener('input', yenile);
+  /** PDF içinde arar (sunucu sayfa metnini tarar). Yazma bitince bir kez sorulur; PDF'ler hâlâ okunuyorsa yenilenir. */
+  function pdfIste(bekleme = PDF_BEKLEME_MS, deneme = 0) {
+    clearTimeout(pdfZamanlayici);
+    const { kelimeler, yazilan } = sorguCoz(girdi.value);
+    const etkin = new Set([...secili, ...yazilan]);
+    const sorgu = kelimeler.join(' ');
+    if (sorgu.length < 3 || (etkin.size && !etkin.has('belge'))) {
+      pdfSayac += 1;
+      if (pdfSonuc || durum.dataset.pdfMesaj) { pdfSonuc = null; durum.dataset.pdfMesaj = ''; yenile(true); }
+      return;
+    }
+    pdfZamanlayici = setTimeout(async () => {
+      const no = ++pdfSayac;
+      try {
+        const veri = await api.pdfAra(sorgu);
+        if (no !== pdfSayac || acik !== pencere) return;
+        pdfSonuc = { sorgu, veri };
+        durum.dataset.pdfMesaj = '';
+        yenile(true);
+        if (veri.bekleyen > 0 && deneme < PDF_AZAMI_DENEME) pdfIste(PDF_YENIDEN_MS, deneme + 1);
+      } catch (hata) {
+        if (no !== pdfSayac || acik !== pencere) return;
+        pdfSonuc = null;
+        durum.dataset.pdfMesaj = `PDF içinde aranamadı: ${hata.message}`;
+        yenile(true);
+      }
+    }, bekleme);
+  }
+
+  girdi.addEventListener('input', () => { durum.dataset.pdfMesaj = ''; yenile(); pdfIste(); });
   girdi.addEventListener('keydown', (olay) => {
     if (olay.key === 'ArrowDown') { olay.preventDefault(); sec(aktif + 1); }
     else if (olay.key === 'ArrowUp') { olay.preventDefault(); sec(aktif - 1); }

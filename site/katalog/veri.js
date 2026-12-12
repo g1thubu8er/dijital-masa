@@ -207,10 +207,10 @@ const OZELLIKLER = [
   },
   // ------------------------------------------------------------ telefon
   {
-    no: 31, kat: 'telefon', ad: 'Hızlı yakalama', siradaki: true, emek: 1, dikkat: 1,
+    no: 31, kat: 'telefon', ad: 'Hızlı yakalama', kurulu: true, emek: 1, dikkat: 1,
     ozet: 'Telefonda tek dokunuşla fotoğraf çek ya da ses kaydet; doğrudan klasörün ilgili bölümüne girsin.',
     neden: 'Tahta ya da defter sayfasını çekmek için önce galeriden seçmek, yakalamanın en sık atlanan adımıdır. Çevrimdışı kuyruk zaten var: bilgisayar uyuyorsa da kayıt kaybolmaz.',
-    nasil: 'Görseller ve Ses panelinde “Çek” düğmesi kamerayı ya da mikrofonu açar. Kayıt kuyruğa girer, bilgisayar açılınca eşitlenir.',
+    nasil: 'Telefonda klasör ekranının altında “Fotoğraf” ve “Ses” düğmeleri durur: Fotoğraf kamerayı açar ve çekileni Görseller’e yükler, Ses panelini açıp kaydı hemen başlatır. Görseller panelinde de “Çek” var. Bilgisayar kapalıysa kuyruğa girer, açılınca eşitlenir.',
   },
   {
     no: 32, kat: 'telefon', ad: 'Paylaş menüsünden ekleme', emek: 3, dikkat: 1,
@@ -268,10 +268,10 @@ const OZELLIKLER = [
     nasil: 'Notlar panelinde “Çizim”: siyah zeminde beyaz çizgi, SVG olarak kaydedilir. Telefonda da çalışır, çevrimdışı kuyruğa girer.',
   },
   {
-    no: 41, kat: 'icerik', ad: 'PDF içinde arama', siradaki: true, emek: 2, dikkat: 1,
+    no: 41, kat: 'icerik', ad: 'PDF içinde arama', kurulu: true, emek: 2, dikkat: 1,
     ozet: 'Ctrl+K araması PDF’lerin içindeki metni de bulur.',
     neden: 'Genel arama bugün dosya adlarını ve yazılmış notları tarıyor; slaytta ya da ders kitabında geçen terim bulunamıyor.',
-    nasil: 'PDF yüklenince sunucu bir kez pdftotext ile metne çevirip dizine yazar. Sonuçta sayfa numarası görünür, okuyucu o sayfada açılır.',
+    nasil: 'Sunucu PDF’leri arka planda pdftotext ile sayfa sayfa metne çevirir ve önbelleğe alır (taranmış PDF’lerde metin olmadığı belirtilir). Ctrl+K sonuçlarında “PDF s.12” rozeti, eşleşen satır ve vurgu görünür; seçince okuyucu o sayfada açılır. Bilgisayar kapalıyken çalışmaz.',
   },
   // ------------------------------------------------------------ ilerleme
   {
@@ -282,10 +282,10 @@ const OZELLIKLER = [
   },
   // ------------------------------------------------------------ hatırlatma
   {
-    no: 43, kat: 'hatirlatma', ad: 'Yinelenen hatırlatma', siradaki: true, emek: 1, dikkat: 1,
+    no: 43, kat: 'hatirlatma', ad: 'Yinelenen hatırlatma', kurulu: true, emek: 1, dikkat: 1,
     ozet: 'Hatırlatma her gün, her hafta ya da seçilen günlerde kendini yeniler.',
     neden: 'Haftalık laboratuvar raporu ya da pazartesi tekrarı gibi düzenli işler için aynı hatırlatmayı her seferinde yeniden kurmak gerekiyor.',
-    nasil: 'Hatırlatma kurarken “Yinele” seçeneği. Bildirim gidince sunucu bir sonraki vakti yazar; takvimde yalnızca yaklaşan örnek görünür.',
+    nasil: 'Hatırlatma kurarken “Tekrar”: bir kez, her gün, hafta içi, her hafta. Bildirim gidince sunucu sıradaki vakte geçer (bilgisayar günlerce kapalı kaldıysa tek bildirim). Kutuyu işaretlemek bu seferi geçer; takvim bütün vakitleri gösterir.',
   },
   {
     no: 44, kat: 'hatirlatma', ad: 'Sessiz saatler', emek: 1, dikkat: 1,
@@ -368,4 +368,7 @@ const KURULU = [
   ['Genel arama', 'Ctrl+K; klasör, konu, not, hatırlatma ve dosya adları, etiketlerle süzme.'],
   ['Telefon uygulaması', 'Çevrimdışı çalışan uygulama; Cloudflare rölesiyle bilgisayara bağlanır, değişiklikler kuyruğa alınır.'],
   ['Açık ve koyu tema', 'Ana ekrandaki düğmeyle değişir; ikonlar Lucide, simge çekmece işaretli.'],
+  ['Yinelenen hatırlatma', 'Her gün, hafta içi ya da her hafta; bildirimden sonra sıradaki vakte geçer, takvim hepsini gösterir.'],
+  ['PDF içinde arama', 'Ctrl+K, PDF’lerin sayfa metnini de arar; sonuç okuyucuyu o sayfada açar.'],
+  ['Hızlı yakalama', 'Telefonda klasörden tek dokunuşla fotoğraf çek ya da ses kaydını hemen başlat.'],
 ];

@@ -298,6 +298,7 @@ export default {
     const kaldir = birakmaAlani(govde, yukle);
     ciz();
     requestAnimationFrame(dalgaCiz);
+    if (ctx.hemenKayit) baslat(); // hızlı yakalama: panel açılır açılmaz kayıt
 
     return {
       odak: () => kayitDugme.focus({ preventScroll: true }),

@@ -115,12 +115,15 @@ function detayaUygula(oge, hedefKid, veri) {
     sayilariYenile(veri, alt, veri[alt]);
   } else if (alt === 'hatirlatmalar' && oge.yontem === 'POST') {
     if (!veri.hatirlatmalar.some((h) => h.id === oge.govde.id)) {
-      veri.hatirlatmalar.push({ id: oge.govde.id, metin: oge.govde.metin, zaman: oge.govde.zaman, bitti: false, bildirildi: false });
+      veri.hatirlatmalar.push({
+        id: oge.govde.id, metin: oge.govde.metin, zaman: oge.govde.zaman, bitti: false, bildirildi: false,
+        ...(oge.govde.yinele ? { yinele: oge.govde.yinele } : {}),
+      });
       veri.hatirlatmalar.sort(zamanSirasi);
     }
   } else if (parca[0] === 'hatirlatmalar' && oge.yontem === 'PATCH') {
     const h = veri.hatirlatmalar.find((x) => x.id === decodeURIComponent(parca[1]));
-    if (h) h.bitti = Boolean(oge.govde.bitti);
+    if (h) hatirlatmayiGuncelle(h, oge.govde);
   } else if (alt === 'odak') {
     const konu = veri.konular.find((k) => k.id === oge.govde.konu);
     if (konu) konu.odak_dk = (konu.odak_dk || 0) + oge.govde.dakika;
@@ -142,6 +145,12 @@ function detayaUygula(oge, hedefKid, veri) {
   return veri;
 }
 
+/** PATCH gövdesi: bitti ve/veya yeni zaman (yeni zaman hatırlatmayı yeniden kurar, sunucudaki kuralın aynısı). */
+function hatirlatmayiGuncelle(h, govde) {
+  if (govde.zaman !== undefined) { h.zaman = govde.zaman; h.bildirildi = false; h.bitti = false; }
+  if (govde.bitti !== undefined) h.bitti = Boolean(govde.bitti);
+}
+
 function takvimeUygula(oge, veri) {
   if (!veri) return veri;
   const { kid, alt } = coz(oge.yol);
@@ -152,7 +161,10 @@ function takvimeUygula(oge, veri) {
     if (gun < veri.bas || gun > veri.bit) return;
     const kutu = veri.gunler[gun] ||= { sinav: [], hatirlatma: [], tekrar: [], biten: [], odak: {}, odak_dk: 0 };
     if (kutu.hatirlatma.some((x) => x.kid === kid && x.id === h.id)) return;
-    kutu.hatirlatma.push({ kid, klasor: oge.ek?.klasor || '', id: h.id, metin: h.metin, zaman: h.zaman, bitti: Boolean(h.bitti) });
+    kutu.hatirlatma.push({
+      kid, klasor: oge.ek?.klasor || '', id: h.id, metin: h.metin, zaman: h.zaman, bitti: Boolean(h.bitti),
+      ...(h.yinele ? { yinele: h.yinele } : {}),
+    });
     kutu.hatirlatma.sort(zamanSirasi);
   };
   if (alt === '' && oge.yontem === 'DELETE') {
@@ -164,7 +176,8 @@ function takvimeUygula(oge, veri) {
     oge.govde.hatirlatmalar.forEach(ekle);
   } else if (alt.startsWith('hatirlatmalar/') && oge.yontem === 'PATCH') {
     const hid = decodeURIComponent(alt.split('/')[1]);
-    for (const g of gunler) for (const h of g.hatirlatma) if (h.kid === kid && h.id === hid) h.bitti = Boolean(oge.govde.bitti);
+    // Vakti değişen (ertelenen) hatırlatma başka güne geçer: bağlantı gelince takvim zaten yeniden okunur.
+    for (const g of gunler) for (const h of g.hatirlatma) if (h.kid === kid && h.id === hid) hatirlatmayiGuncelle(h, oge.govde);
   }
   return veri;
 }
@@ -199,7 +212,7 @@ export function yerelYanit(oge, ham) {
   }
   if (listeAlani(oge.yol)) return { [alt]: oge.govde[alt], cakisma: 0 };
   if (alt === 'hatirlatmalar' && oge.yontem === 'POST') return { ...oge.govde, bitti: false, bildirildi: false };
-  if (parca[0] === 'hatirlatmalar') return { id: decodeURIComponent(parca[1]), bitti: Boolean(oge.govde.bitti) };
+  if (parca[0] === 'hatirlatmalar') return { id: decodeURIComponent(parca[1]), ...oge.govde };
   if (alt === 'odak') {
     const konu = detay()?.konular.find((k) => k.id === oge.govde.konu);
     return { konu: konu?.id ?? null, odak_dk: konu?.odak_dk ?? null, bugun_dk: null };
