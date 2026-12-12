@@ -69,7 +69,6 @@ export class Role {
     this.env = env;
     this.bekleyen = new Map(); // id -> {coz, reddet, zaman, yazici}
     this.sayac = 0;
-    this.olusturma = Date.now(); // nabız verisi olmayan (eski sürümden kalma) bağlantıya bu andan itibaren süre tanınır
     if (typeof WebSocketRequestResponsePair !== 'undefined' && typeof ctx.setWebSocketAutoResponse === 'function') {
       ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(CANLILIK_ISTEK, CANLILIK_YANIT));
     }
@@ -83,7 +82,13 @@ export class Role {
   canliMi(ws) {
     // Canlılık arayüzü yoksa (birim testindeki sahte nesne) soket bağlı kabul edilir.
     if (typeof this.ctx.getWebSocketAutoResponseTimestamp !== 'function' || typeof ws.deserializeAttachment !== 'function') return true;
-    const baglanma = ws.deserializeAttachment()?.ba ?? this.olusturma;
+    let ek = ws.deserializeAttachment();
+    if (!ek || typeof ek.ba !== 'number') {
+      // Eski sürümden kalma bağlantı: ilk görüldüğü an kalıcı yazılır (nesne uyuyup uyansa da sıfırlanmaz).
+      ek = { ba: Date.now() };
+      ws.serializeAttachment(ek);
+    }
+    const baglanma = ek.ba;
     const nabiz = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
     return Date.now() - Math.max(baglanma, nabiz) < CANLILIK_SURESI_MS;
   }

@@ -74,7 +74,9 @@ test('bağlantı koparsa bekleyen istek 504 ile biter', async () => {
 
 function nabizliKur({ baglanma, nabiz }) {
   const soket = new SahteSoket();
-  soket.deserializeAttachment = () => (baglanma === null ? null : { ba: Date.now() - baglanma });
+  soket.ek = baglanma === null ? null : { ba: Date.now() - baglanma };
+  soket.deserializeAttachment = () => soket.ek;
+  soket.serializeAttachment = (ek) => { soket.ek = ek; };
   const ctx = {
     getWebSockets: () => [soket],
     getWebSocketAutoResponseTimestamp: () => (nabiz === null ? null : new Date(Date.now() - nabiz)),
@@ -97,9 +99,10 @@ test('nabzı yeni olan ya da yeni bağlanan bilgisayar bağlı sayılır', () =>
   assert.ok(nabizliKur({ baglanma: 5_000, nabiz: null }).role.pc());
 });
 
-test('nabız verisi olmayan eski bağlantıya kuruluştan sonra süre tanınır, sonra sessizse düşer', () => {
-  const { role } = nabizliKur({ baglanma: null, nabiz: null });
+test('ek verisi olmayan eski bağlantı ilk görüldüğü andan başlayarak ölçülür (kalıcı), sessizse düşer', () => {
+  const { role, soket } = nabizliKur({ baglanma: null, nabiz: null });
   assert.ok(role.pc());
-  role.olusturma -= 61_000;
+  assert.equal(typeof soket.ek.ba, 'number'); // kalıcı yazıldı: nesne uyanınca sıfırlanmaz
+  soket.ek.ba -= 61_000;
   assert.equal(role.pc(), null);
 });
