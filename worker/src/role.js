@@ -59,7 +59,21 @@ export function cevrimdisiYanit(istek, env, durum = 503, mesaj = 'Bilgisayar kap
       return new Response(null, { status: 204, headers: basliklar });
     }
   }
+  if (istek.method === 'GET' && (istek.headers.get('Accept') || '').includes('text/html')) {
+    basliklar.set('Content-Type', 'text/html; charset=utf-8');
+    return new Response(cevrimdisiSayfasi(mesaj), { status: durum, headers: basliklar });
+  }
   return new Response(JSON.stringify({ hata: mesaj, cevrimdisi: true }), { status: durum, headers: basliklar });
+}
+
+/** Tarayıcı sayfayı doğrudan açtıysa (ve servis çalışanının önbelleği yoksa) ham JSON yerine bu görünür. */
+function cevrimdisiSayfasi(mesaj) {
+  return `<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dijital Masa</title>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#fff;font:16px/1.6 system-ui,sans-serif;text-align:center">
+<main style="max-width:26rem;padding:2rem"><h1 style="font-size:1.4rem;margin:0 0 .75rem">${mesaj}</h1>
+<p style="margin:0;color:#aaa">Bilgisayar açılınca bu sayfa kendiliğinden yeniden dener. Uygulamayı daha önce açıp ana ekrana eklediysen oradan aç: kayıtlı verilerin çevrimdışı görünür.</p></main>
+<script>setTimeout(function(){location.reload()},20000)</script></body></html>`;
 }
 
 export class Role {

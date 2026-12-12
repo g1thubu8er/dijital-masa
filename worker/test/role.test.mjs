@@ -70,6 +70,17 @@ test('bağlantı koparsa bekleyen istek 504 ile biter', async () => {
   assert.equal(yanit.headers.get('X-Masa-Cevrimdisi'), '1');
 });
 
+test('sayfa (gezinme) isteğine ham JSON değil, anlaşılır HTML sayfası döner; API isteği JSON kalır', async () => {
+  const { role } = kur(false);
+  const sayfa = await role.ilet(new Request('https://r.dev/', { headers: { Accept: 'text/html,application/xhtml+xml' } }));
+  assert.equal(sayfa.status, 503);
+  assert.equal(sayfa.headers.get('X-Masa-Cevrimdisi'), '1');
+  assert.match(sayfa.headers.get('Content-Type'), /text\/html/);
+  assert.match(await sayfa.text(), /Bilgisayar kapalı/);
+  const api = await role.ilet(new Request('https://r.dev/api/klasorler', { headers: { Accept: 'application/json' } }));
+  assert.match(api.headers.get('Content-Type'), /application\/json/);
+});
+
 // ---- canlılık: uyuyan bilgisayarın soketi uç düğümde açık görünür, ama bağlı sayılmamalı
 
 function nabizliKur({ baglanma, nabiz }) {
