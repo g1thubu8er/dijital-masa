@@ -1,5 +1,7 @@
 // Kare ızgara yerleşimi ve FLIP canlandırması.
 
+import { kisaHareket } from './ortak.js';
+
 /**
  * n kareyi W×H alana en büyük kenarla sığdıran sütun sayısını bulur.
  * Klasör sayısı arttıkça kareler küçülür ve yüzeyin tamamına yayılır;
@@ -26,7 +28,7 @@ export function yerlestir(n, W, H, { bosluk = 16, enKucuk = 148, enBuyuk = 420 }
 }
 
 /** FLIP: değişiklikten önceki konumları ölçer, değişiklik sonrası farkı canlandırır. */
-export function flip(ogeler, degistir, sure = 420) {
+export function flip(ogeler, degistir, sure = kisaHareket() ? 260 : 420) {
   const once = new Map(ogeler().map((o) => [o.dataset.id, o.getBoundingClientRect()]));
   degistir();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;

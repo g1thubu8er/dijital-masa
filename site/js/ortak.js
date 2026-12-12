@@ -108,6 +108,8 @@ export function govde(ad) {
 }
 
 export const azHareket = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Telefon (dar ya da dokunmatik ekran): hareketler kısa ve sıkı olur, parmak beklemez. */
+export const kisaHareket = () => matchMedia('(max-width: 560px), (pointer: coarse)').matches;
 
 /** Geçerli temanın zemin sınıfı (tema.js ile aynı anahtar; tema.js bu modülü içe aktardığı için burada okunur). */
 export const zeminSinifi = () => (localStorage.getItem('tezgah:tema') === 'acik' ? 'zemin-beyaz' : 'zemin-siyah');

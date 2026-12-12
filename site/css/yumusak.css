@@ -166,6 +166,56 @@ dialog.pencere,
   }
 }
 
+/* ------------------------------------------------------- telefon: sıkı hareket
+   Dar ya da dokunmatik ekranda süreler kısalır (gecis.js'teki profil() ile aynı ruh):
+   parmak bir şeye dokunduğunda yanıt hemen gelir, hiçbir şey ağır ağır süzülmez. */
+@media (max-width: 560px), (pointer: coarse) {
+  :root {
+    --sure-kisa: 140ms;
+    --sure-orta: 220ms;
+    --sure-uzun: 340ms;
+    --egri-cikis: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+}
+
+/* Dokunmatikte "üzerine gelme" yok: dokunduktan sonra yapışıp kalan ışık, kenar ve gradyan
+   kapanır. Onun yerine basınca anında içe göçme (80 ms), bırakınca yumuşak dönüş gelir. */
+@media (hover: none) {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .kutu:hover,
+  .kart:hover {
+    --isik: 0;
+  }
+
+  .kutu:hover:not(:focus-visible, :focus-within),
+  .kart:hover:not(:focus-visible) {
+    border-color: var(--cizgi);
+  }
+
+  .kutu:hover:not(:focus-within)::after,
+  .kart:hover::after {
+    opacity: 0;
+  }
+
+  .kutu:active,
+  .kart:active {
+    --isik: 1;
+    transform: scale(0.97);
+    transition-duration: 80ms;
+  }
+
+  .dugme:active,
+  .ikon-dugme:active,
+  .geri:active,
+  .tekrar-dugme:active,
+  .kutucuk:active {
+    transition-duration: 80ms;
+  }
+}
+
 /* ------------------------------------------------------- imleç gölgesi */
 .imlec-golgesi {
   position: fixed;

@@ -412,6 +412,8 @@
   .tezgah {
     grid-template-columns: 1fr;
     grid-template-areas: "konular" "notlar" "hatirlatma" "pdf" "gorsel" "ses" "dosya";
+    /* kartlar container-type: size taşır, içerikleri satırı büyütemez: satır kartla aynı boyda */
+    grid-auto-rows: 220px;
     padding: 0 var(--b4) var(--b4);
   }
 
