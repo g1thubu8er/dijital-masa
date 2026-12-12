@@ -1,0 +1,208 @@
+/* ==========================================================================
+   Yumuşak hatlar: köşe yarıçapları, imleç ışığı ve yumuşak geçişler.
+   Bileşen dosyalarından sonra yüklenir; yalnız biçim ve hareketi değiştirir.
+   ========================================================================== */
+
+@property --isik {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* ------------------------------------------------------------- köşeler */
+.kutu,
+.kart {
+  border-radius: var(--r-xl);
+}
+
+.kutu-bag,
+.kutu::after {
+  border-radius: inherit;
+}
+
+.kutu {
+  overflow: hidden;
+}
+
+.dugme,
+.girdi,
+.secici,
+.acilir-menu,
+.bildirim,
+.tekrar-dugme,
+.okuyucu-cerceve,
+.not,
+.uzanti-rozet,
+.hatirlatma-bitenler summary {
+  border-radius: var(--r-md);
+}
+
+.secici label,
+.acilir-menu button,
+.bildirim button {
+  border-radius: var(--r-sm);
+}
+
+.ikon-dugme,
+.geri,
+.oynat,
+.kayit-dugme {
+  border-radius: var(--r-tam);
+}
+
+dialog.pencere,
+.pencere {
+  border-radius: var(--r-xl);
+}
+
+.kutucuk {
+  border-radius: var(--r-sm); /* odak çerçevesi de yuvarlak olsun */
+}
+
+.kutucuk::before {
+  border-radius: var(--r-xs);
+}
+
+.cubuk,
+.cubuk i,
+.kutu-cubuk,
+.kutu-cubuk i,
+.ses-cubuk,
+.ses-cubuk i,
+.ilerleme,
+.ilerleme i,
+.dalga-izi i {
+  border-radius: var(--r-tam);
+}
+
+.gorsel,
+.gorsel img,
+.gorsel button,
+.isik-resim {
+  border-radius: var(--r-lg);
+}
+
+.gorsel-onizleme img {
+  border-radius: var(--r-sm);
+}
+
+.konu,
+.hatirlatma,
+.ses-satir,
+.dosya-satiri,
+.dosya-satir {
+  border-radius: var(--r-md);
+}
+
+.odak-kare {
+  border-radius: 14%;
+}
+
+/* ------------------------------------------------------ imleç ışığı
+   İmlecin üstünde durduğu karede yumuşak bir hale (konumu iz.js yazar).
+   Siyah zeminde beyaz, beyaz zeminde siyaha dönük gri; yalnız siyah-beyaz arası. */
+.kutu,
+.kart {
+  background-image: radial-gradient(
+    circle 220px at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--murekkep) calc(var(--isik) * 14%), transparent),
+    transparent 70%
+  );
+  transition:
+    --isik var(--sure-uzun) var(--egri-cikis),
+    border-color var(--sure-orta) var(--egri-cikis),
+    transform var(--sure-orta) var(--egri-cikis),
+    opacity var(--sure-orta) var(--egri-cikis);
+}
+
+.kutu:hover,
+.kart:hover {
+  --isik: 1;
+}
+
+/* ------------------------------------------------------- dokunuş hissi */
+.dugme,
+.ikon-dugme,
+.geri,
+.tekrar-dugme,
+.secici label,
+.kutucuk {
+  transition:
+    transform var(--sure-kisa) var(--egri-cikis),
+    background-color var(--sure-orta) var(--egri-cikis),
+    border-color var(--sure-orta) var(--egri-cikis),
+    color var(--sure-orta) var(--egri-cikis);
+}
+
+.dugme:active,
+.ikon-dugme:active,
+.geri:active,
+.tekrar-dugme:active,
+.kutucuk:active {
+  transform: scale(0.96);
+}
+
+.kutu:active,
+.kart:active {
+  transform: scale(0.985);
+}
+
+.cubuk i,
+.kutu-cubuk i,
+.ses-cubuk i {
+  transition: width var(--sure-uzun) var(--egri-cikis);
+}
+
+/* Konu satırları liste yeniden çizilince yumuşakça gelir; yerinde
+   güncellenen satır (.yerinde) yanıp sönmesin diye canlanmaz. */
+.konu:not(.yerinde) {
+  animation: satir-gel var(--sure-orta) var(--egri-cikis) both;
+}
+
+@keyframes satir-gel {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* ------------------------------------------------------- imleç gölgesi */
+.imlec-golgesi {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--katman-iz);
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.2) 0, rgb(255 255 255 / 0.08) 38%, transparent 70%);
+  mix-blend-mode: difference;
+  opacity: 0;
+  transition: opacity var(--sure-orta) var(--egri-cikis);
+  will-change: transform;
+}
+
+.imlec-golgesi.gorunur {
+  opacity: 1;
+}
+
+body:has(.odak-ekran) .imlec-golgesi {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .konu {
+    animation: none;
+  }
+
+  .imlec-golgesi {
+    display: none;
+  }
+}

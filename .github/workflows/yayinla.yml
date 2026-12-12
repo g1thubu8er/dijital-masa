@@ -1,0 +1,108 @@
+# Dijital Masa yayını: Cloudflare rölesi (Worker + Durable Object) ve GitHub Pages arayüzü.
+# Elle çalıştırılır (Actions → Yayınla → Run workflow) ya da main'e gönderimde.
+# Gerekenler (Settings → Secrets and variables → Actions):
+#   CLOUDFLARE_API_TOKEN  Cloudflare'de "Edit Cloudflare Workers" şablonuyla oluşturulan anahtar
+#   MASA_SIRRI            bilgisayarın röleye bağlanma sırrı (bilgisayarda tezgah uzak --sir-uret)
+# Herkese açık depoda GitHub Actions ve Pages ücretsizdir; röle Workers Free planında çalışır.
+name: Yayınla
+
+on:
+  workflow_dispatch:
+    inputs:
+      alt_alan:
+        description: "workers.dev alt alan adını değiştir (küçük harf, rakam, tire; boş: değiştirme)"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yayin
+  cancel-in-progress: false
+
+jobs:
+  role:
+    name: Röle (Cloudflare)
+    runs-on: ubuntu-latest
+    outputs:
+      adres: ${{ steps.dagit.outputs.adres }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Röle testleri
+        run: node --test worker/test/*.test.mjs
+      - name: Alt alan adını değiştir
+        if: inputs.alt_alan != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ALT_ALAN: ${{ inputs.alt_alan }}
+        run: |
+          set -euo pipefail
+          case "$ALT_ALAN" in
+            ''|*[!a-z0-9-]*|-*|*-) echo "::error::Geçersiz alt alan adı"; exit 1 ;;
+          esac
+          api=https://api.cloudflare.com/client/v4
+          yetki="Authorization: Bearer ${CLOUDFLARE_API_TOKEN}"
+          hesap=$(curl -fsS -H "$yetki" "$api/accounts" | jq -r '.result[0].id // empty')
+          [ -n "$hesap" ] || { echo "::error::Cloudflare hesabı bulunamadı"; exit 1; }
+          yanit=$(curl -sS -X PUT -H "$yetki" -H 'Content-Type: application/json' \
+            --data "$(jq -cn --arg a "$ALT_ALAN" '{subdomain: $a}')" "$api/accounts/$hesap/workers/subdomain")
+          jq -e '.success' <<<"$yanit" >/dev/null || { echo "::error::$(jq -c '.errors' <<<"$yanit")"; exit 1; }
+          echo "Alt alan adı değişti: $ALT_ALAN.workers.dev"
+      - name: Röleyi dağıt
+        id: dagit
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          MASA_SIRRI: ${{ secrets.MASA_SIRRI }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN}" ]; then
+            # ilk gönderimde anahtar henüz yok: hata değil, yayın sonraya kalır
+            echo "::warning::CLOUDFLARE_API_TOKEN henüz eklenmedi; röle ve arayüz yayını atlandı"
+            echo "Röle: CLOUDFLARE_API_TOKEN bekleniyor (Settings → Secrets and variables → Actions)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "${#MASA_SIRRI}" -lt 32 ]; then
+            echo "::error::MASA_SIRRI eksik ya da kısa"; exit 1
+          fi
+          cikti=$(npx --yes wrangler@4 deploy 2>&1) || { echo "$cikti"; exit 1; }
+          echo "$cikti"
+          adres=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' <<<"$cikti" | head -n1 || true)
+          if [ -z "$adres" ]; then
+            echo "::error::workers.dev adresi bulunamadı: Cloudflare'de Workers & Pages sayfasını bir kez açıp alt alan adını kaydedin"; exit 1
+          fi
+          printf '%s' "$MASA_SIRRI" | npx --yes wrangler@4 secret put MASA_SIRRI
+          echo "adres=$adres" >> "$GITHUB_OUTPUT"
+          echo "Röle: $adres" >> "$GITHUB_STEP_SUMMARY"
+
+  sayfa:
+    name: Arayüz (GitHub Pages)
+    needs: role
+    if: needs.role.outputs.adres != ''
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.yayin.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Röle adresini arayüze yaz
+        env:
+          ADRES: ${{ needs.role.outputs.adres }}
+        run: |
+          printf "// Yayın iş akışı yazdı (.github/workflows/yayinla.yml).\nexport const SUNUCU = '%s';\n" "$ADRES" > site/js/uzak-ayar.js
+          touch site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: yayin
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,15 @@
+// Dijital Masa rölesi: Workers Free planı + SQLite tabanlı Durable Object (ücretsiz katman).
+// Alan adı ve tünel gerekmez; adres https://dijital-masa.<hesap>.workers.dev olur.
+// Sır: `npx wrangler secret put MASA_SIRRI` (değeri `tezgah uzak --sir-uret` verir).
+// KOKENLER: telefon arayüzünün yayınlandığı köken(ler), virgülle (bilgisayar kapalıyken CORS için).
+{
+  "name": "dijital-masa",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "vars": { "KOKENLER": "https://g1thubu8er.github.io" },
+  "durable_objects": {
+    "bindings": [{ "name": "MASA", "class_name": "Masa" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Masa"] }]
+}

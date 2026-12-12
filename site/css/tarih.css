@@ -1,0 +1,179 @@
+/* ==========================================================================
+   Tarih ve saat seçici (js/tarihsecici.js): tarayıcı takviminin yerine.
+   ========================================================================== */
+
+.tarih-secici {
+  position: relative;
+}
+
+.tarih-dugme {
+  display: flex;
+  align-items: center;
+  gap: var(--b2);
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tarih-dugme svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--soluk);
+}
+
+.tarih-dugme.bos .tarih-yazi {
+  color: var(--soluk);
+}
+
+.tarih-acilir {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 304px;
+  padding: var(--b3);
+  color: var(--murekkep);
+  background: var(--zemin);
+  border: 1px solid var(--cizgi-guclu);
+  border-radius: var(--r-lg);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.35);
+}
+
+.tarih-acilir:popover-open {
+  animation: tarih-gir var(--sure-orta) var(--egri-cikis);
+}
+
+.tarih-acilir[data-yon="ust"]:popover-open {
+  animation-name: tarih-gir-ust;
+}
+
+@keyframes tarih-gir {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+@keyframes tarih-gir-ust {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+.tarih-ust {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--b2);
+}
+
+.tarih-baslik {
+  font-family: var(--yazi-baslik);
+  font-size: var(--t-md);
+  font-weight: 800;
+}
+
+.tarih-gunler,
+.tarih-satir {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.tarih-gunler span {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  font-family: var(--yazi-mono);
+  font-size: var(--t-xs);
+  color: var(--soluk);
+}
+
+.tarih-izgara {
+  display: grid;
+  gap: 2px;
+}
+
+.tarih-gun {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-height: 36px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color var(--sure-kisa) var(--egri-cikis),
+    color var(--sure-kisa) var(--egri-cikis),
+    border-color var(--sure-kisa) var(--egri-cikis),
+    transform var(--sure-kisa) var(--egri-cikis);
+}
+
+.tarih-gun:hover {
+  background: color-mix(in srgb, var(--murekkep) 10%, transparent);
+}
+
+.tarih-gun:active {
+  transform: scale(0.92);
+}
+
+.tarih-gun.baska-ay {
+  color: color-mix(in srgb, var(--murekkep) 32%, var(--zemin));
+}
+
+.tarih-gun.bugun {
+  border-color: var(--cizgi-guclu);
+}
+
+.tarih-gun.secili {
+  color: var(--zemin);
+  background: var(--murekkep);
+  font-weight: 600;
+}
+
+.tarih-alt {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--b2);
+}
+
+.tarih-metin-dugme {
+  min-height: 36px;
+  padding: 0 var(--b3);
+  color: var(--murekkep);
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-sm);
+  font: inherit;
+  font-size: var(--t-sm);
+  cursor: pointer;
+  transition: background-color var(--sure-kisa) var(--egri-cikis);
+}
+
+.tarih-metin-dugme:hover {
+  background: color-mix(in srgb, var(--murekkep) 10%, transparent);
+}
+
+.saat-girdi {
+  width: 96px;
+  font-family: var(--yazi-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.saat-girdi.hatali {
+  border-style: dashed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tarih-acilir:popover-open {
+    animation: none;
+  }
+}

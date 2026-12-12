@@ -1,0 +1,51 @@
+// Kare ızgara yerleşimi ve FLIP canlandırması.
+
+/**
+ * n kareyi W×H alana en büyük kenarla sığdıran sütun sayısını bulur.
+ * Klasör sayısı arttıkça kareler küçülür ve yüzeyin tamamına yayılır;
+ * en küçük kenarın altına inilirse ızgara dikey kaydırmaya geçer.
+ */
+export function yerlestir(n, W, H, { bosluk = 16, enKucuk = 148, enBuyuk = 420 } = {}) {
+  const sayi = Math.max(1, n);
+  let en = { kenar: 0, sutun: 1 };
+  for (let sutun = 1; sutun <= sayi; sutun += 1) {
+    const satir = Math.ceil(sayi / sutun);
+    const kenar = Math.min((W - (sutun - 1) * bosluk) / sutun, (H - (satir - 1) * bosluk) / satir);
+    if (kenar > en.kenar + 0.5) en = { kenar, sutun };
+  }
+  const tavan = Math.min(enBuyuk, H * 0.62);
+  let { kenar, sutun } = en;
+  kenar = Math.min(kenar, tavan);
+  let kaydirma = false;
+  if (kenar < enKucuk) {
+    sutun = Math.max(1, Math.floor((W + bosluk) / (enKucuk + bosluk)));
+    kenar = (W - (sutun - 1) * bosluk) / sutun;
+    kaydirma = true;
+  }
+  return { kenar: Math.floor(kenar), sutun, satir: Math.ceil(sayi / sutun), kaydirma };
+}
+
+/** FLIP: değişiklikten önceki konumları ölçer, değişiklik sonrası farkı canlandırır. */
+export function flip(ogeler, degistir, sure = 420) {
+  const once = new Map(ogeler().map((o) => [o.dataset.id, o.getBoundingClientRect()]));
+  degistir();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const oge of ogeler()) {
+    const eski = once.get(oge.dataset.id);
+    if (!eski) {
+      oge.animate([{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }],
+        { duration: sure, easing: 'cubic-bezier(.2,.7,.2,1)' });
+      continue;
+    }
+    const yeni = oge.getBoundingClientRect();
+    const dx = eski.left - yeni.left;
+    const dy = eski.top - yeni.top;
+    const s = eski.width / (yeni.width || 1);
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(s - 1) < 0.005) continue;
+    oge.animate(
+      [{ transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${s})` },
+        { transformOrigin: '0 0', transform: 'none' }],
+      { duration: sure, easing: 'cubic-bezier(.2,.7,.2,1)' },
+    );
+  }
+}

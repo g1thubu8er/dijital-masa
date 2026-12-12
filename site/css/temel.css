@@ -1,0 +1,489 @@
+/* ==========================================================================
+   Temel: sıfırlama, sahne, başlık çubuğu, düğmeler, diyalog, bildirim, perde
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border-radius: 0;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--siyah);
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--yazi-govde);
+  font-size: var(--t-md);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--murekkep, #fff);
+  outline-offset: 2px;
+}
+
+.gizli-etiket {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.mono {
+  font-family: var(--yazi-mono);
+  font-size: var(--t-sm);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.soluk {
+  color: var(--soluk);
+}
+
+/* ------------------------------------------------------------------ sahne */
+#sahne {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.gorunum {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+body.geciste #sahne {
+  pointer-events: none;
+}
+
+body.geciste .gorunum {
+  will-change: transform, opacity;
+}
+
+/* -------------------------------------------------------- başlık çubuğu */
+.ust {
+  flex: none;
+  height: var(--ust-yukseklik);
+  display: flex;
+  align-items: center;
+  gap: var(--b4);
+  padding: 0 var(--b5);
+}
+
+.ust-sag {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--b2);
+}
+
+.baslik-grup {
+  display: flex;
+  align-items: baseline;
+  gap: var(--b3);
+  min-width: 0;
+}
+
+.baslik-grup h1 {
+  margin: 0;
+  font-family: var(--yazi-baslik);
+  font-weight: 800;
+  font-size: var(--t-lg);
+  letter-spacing: -0.02em;
+  word-spacing: 0.06em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.baslik-grup .mono {
+  white-space: nowrap;
+}
+
+.marka {
+  display: flex;
+  align-items: center;
+  gap: var(--b2);
+  font-family: var(--yazi-baslik);
+  font-weight: 800;
+  font-size: var(--t-lg);
+  letter-spacing: -0.03em;
+}
+
+.marka::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background: var(--murekkep);
+}
+
+/* ------------------------------------------------------------- düğmeler */
+.dugme {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--b2);
+  height: var(--dokunma);
+  padding: 0 var(--b4);
+  background: transparent;
+  border: 1px solid var(--cizgi-guclu);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    border-color var(--sure-kisa),
+    background-color var(--sure-kisa),
+    color var(--sure-kisa);
+}
+
+.dugme:hover {
+  border-color: var(--murekkep);
+}
+
+.dugme:active,
+.ikon-dugme:active,
+.geri:active {
+  transform: translateY(1px);
+}
+
+.dugme:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.dugme-birincil {
+  background: var(--murekkep);
+  color: var(--zemin);
+  border-color: var(--murekkep);
+}
+
+.dugme-birincil:hover {
+  background: var(--soluk);
+  border-color: var(--soluk);
+}
+
+.dugme-tehlike:hover {
+  background: var(--murekkep);
+  color: var(--zemin);
+}
+
+.dugme svg,
+.ikon-dugme svg,
+.geri svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.ikon-dugme,
+.geri {
+  display: inline-grid;
+  place-items: center;
+  width: var(--dokunma);
+  height: var(--dokunma);
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  transition: border-color var(--sure-kisa);
+}
+
+.ikon-dugme:hover {
+  border-color: var(--cizgi-guclu);
+}
+
+.geri {
+  border-color: var(--cizgi-guclu);
+  flex: none;
+}
+
+.geri:hover {
+  border-color: var(--murekkep);
+  background: var(--murekkep);
+  color: var(--zemin);
+}
+
+/* bölümlü seçici (Ders / Proje / Kişisel, Tümü / Kalan / Biten) */
+.secici {
+  display: inline-flex;
+  border: 1px solid var(--cizgi-guclu);
+}
+
+.secici input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.secici label {
+  display: inline-grid;
+  place-items: center;
+  min-width: 64px;
+  height: 40px;
+  padding: 0 var(--b3);
+  font-size: var(--t-sm);
+  cursor: pointer;
+  transition: background-color var(--sure-kisa), color var(--sure-kisa);
+}
+
+.secici label + input + label,
+.secici label + label {
+  border-left: 1px solid var(--cizgi-guclu);
+}
+
+.secici input:checked + label {
+  background: var(--murekkep);
+  color: var(--zemin);
+}
+
+.secici input:focus-visible + label {
+  outline: 2px solid var(--murekkep);
+  outline-offset: -4px;
+}
+
+/* ----------------------------------------------------------- form alanı */
+.alan {
+  display: grid;
+  gap: var(--b2);
+}
+
+.alan > label,
+.alan > .alan-etiket {
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.girdi {
+  width: 100%;
+  height: var(--dokunma);
+  padding: 0 var(--b3);
+  background: transparent;
+  border: 1px solid var(--cizgi-guclu);
+  outline: none;
+  transition: border-color var(--sure-kisa);
+}
+
+.girdi::placeholder {
+  color: var(--soluk);
+}
+
+.girdi:focus {
+  border-color: var(--murekkep);
+}
+
+.alan-hata {
+  min-height: 1.4em;
+  font-size: var(--t-sm);
+}
+
+/* ------------------------------------------------------------- diyalog */
+dialog.pencere {
+  --zemin: var(--siyah);
+  --murekkep: var(--beyaz);
+  width: min(440px, calc(100vw - 32px));
+  padding: var(--b6);
+  border: 1px solid var(--cizgi-guclu);
+  display: grid;
+  gap: var(--b5);
+}
+
+dialog.pencere:not([open]) {
+  display: none;
+}
+
+dialog.pencere::backdrop {
+  background: radial-gradient(circle at 50% 45%, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.88));
+}
+
+dialog.pencere[open] {
+  animation: pencere-gir var(--sure-orta) var(--egri-cikis);
+}
+
+@keyframes pencere-gir {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
+.pencere h2 {
+  margin: 0;
+  font-family: var(--yazi-baslik);
+  font-weight: 800;
+  font-size: var(--t-xl);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.pencere p {
+  margin: 0;
+  color: var(--soluk);
+}
+
+.pencere-eylemler {
+  display: flex;
+  gap: var(--b2);
+  justify-content: flex-end;
+}
+
+/* ------------------------------------------------------------ bildirim */
+.bildirimler {
+  position: fixed;
+  left: 50%;
+  bottom: var(--b5);
+  transform: translateX(-50%);
+  z-index: var(--katman-bildirim);
+  display: grid;
+  gap: var(--b2);
+  justify-items: center;
+  pointer-events: none;
+}
+
+.bildirim {
+  display: flex;
+  align-items: center;
+  gap: var(--b4);
+  min-height: var(--dokunma);
+  padding: 0 var(--b2) 0 var(--b4);
+  background: var(--beyaz);
+  color: var(--siyah);
+  border: 1px solid var(--siyah);
+  box-shadow: 0 0 0 1px var(--beyaz);
+  font-size: var(--t-sm);
+  pointer-events: auto;
+  animation: bildirim-gir var(--sure-orta) var(--egri-cikis);
+}
+
+.bildirim:not(:has(button)) {
+  padding-right: var(--b4);
+}
+
+.bildirim button {
+  height: 32px;
+  padding: 0 var(--b3);
+  background: var(--siyah);
+  color: var(--beyaz);
+  border: 0;
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.bildirim.cikiyor {
+  animation: bildirim-cik var(--sure-orta) var(--egri) forwards;
+}
+
+@keyframes bildirim-gir {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes bildirim-cik {
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* ------------------------------------------------- yakınlaşma perdesi */
+@property --c {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
+.perde {
+  position: fixed;
+  inset: 0;
+  z-index: var(--katman-perde);
+  pointer-events: none;
+  /* içteki (derin) seviye rengi merkezden büyür; arada siyahtan beyaza
+     uzanan gri bir halka oluşur. İki seviye aynı renkteyse (tek tema) halka
+     ortadaki --bant grisine yükselip geri iner. */
+  background: radial-gradient(
+    circle farthest-corner at var(--x, 50%) var(--y, 50%),
+    var(--ic) 0%,
+    var(--ic) calc(var(--c) - 42%),
+    var(--bant, #8c8c8c) calc(var(--c) - 21%),
+    var(--dis) var(--c)
+  );
+  will-change: clip-path, opacity;
+}
+
+/* yükleme ilerleme çizgisi */
+.ilerleme {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 2px;
+  width: 100%;
+  z-index: var(--katman-bildirim);
+  background: linear-gradient(90deg, var(--siyah), var(--beyaz));
+  transform-origin: left;
+  transform: scaleX(var(--oran, 0));
+  transition: transform 120ms linear, opacity var(--sure-orta);
+  mix-blend-mode: difference;
+}
+
+.ilerleme[hidden] {
+  display: block;
+  opacity: 0;
+}
+
+/* boş durum */
+.bos {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--b4);
+  text-align: center;
+  padding: var(--b7);
+  color: var(--soluk);
+}
+
+.bos strong {
+  font-family: var(--yazi-baslik);
+  font-size: var(--t-lg);
+  color: var(--murekkep);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

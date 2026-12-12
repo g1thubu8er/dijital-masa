@@ -1,0 +1,296 @@
+/* ==========================================================================
+   Telefon: bilgisayardaki "Telefonu bağla" penceresi (js/telefon.js) ve
+   telefondaki ilk bağlanma ekranı (js/gorunumler/baglan.js).
+   ========================================================================== */
+
+/* ------------------------------------------------ bilgisayar: eşleştirme */
+.tel-pencere {
+  width: min(440px, calc(100vw - 32px));
+}
+
+.tel-eslestir {
+  display: grid;
+  justify-items: start;
+  gap: var(--b2);
+}
+
+.tel-eslestir p {
+  margin: 0;
+}
+
+.tel-kod {
+  margin: var(--b2) 0 0;
+  font-size: clamp(40px, 9vw, 56px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  transition: opacity var(--sure-orta) var(--egri-cikis);
+}
+
+.tel-kod.bitti {
+  opacity: 0.3;
+  text-decoration: line-through;
+}
+
+.tel-sure {
+  width: 100%;
+  height: 3px;
+  overflow: hidden;
+  background: var(--cizgi);
+  border-radius: var(--r-tam);
+}
+
+.tel-sure span {
+  display: block;
+  height: 100%;
+  background: var(--murekkep);
+  border-radius: inherit;
+  transform-origin: left center;
+  transition: transform 250ms linear;
+}
+
+.tel-sure-yazi {
+  margin-bottom: var(--b2) !important;
+  font-size: var(--t-xs);
+}
+
+.tel-kapali p {
+  margin: 0 0 var(--b3);
+}
+
+.tel-komut {
+  margin: 0;
+  padding: var(--b3);
+  overflow-x: auto;
+  font-size: var(--t-xs);
+  background: var(--yuzey);
+  border-radius: var(--r-md);
+}
+
+.tel-baslik {
+  margin: var(--b5) 0 var(--b2);
+  font-size: var(--t-xs);
+  font-weight: 500;
+}
+
+.tel-cihazlar {
+  display: grid;
+  gap: var(--b1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tel-cihaz {
+  display: flex;
+  align-items: center;
+  gap: var(--b3);
+  min-height: 52px;
+  padding: var(--b1) var(--b2) var(--b1) var(--b3);
+  background: var(--yuzey);
+  border-radius: var(--r-md);
+  animation: satir-gel var(--sure-orta) var(--egri-cikis) both;
+}
+
+.tel-cihaz svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.tel-cihaz-ad {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tel-cihaz .mono {
+  font-size: var(--t-xs);
+}
+
+/* ------------------------------------------------- telefon: bağlanma */
+.baglan-govde {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--b4);
+  width: min(400px, 100%);
+  margin: 0 auto;
+  padding: var(--b5);
+  overflow-y: auto;
+}
+
+.baglan-kare {
+  width: 56px;
+  height: 56px;
+  background: var(--murekkep);
+  border-radius: var(--r-md);
+  animation: baglan-nefes 3.2s var(--egri) infinite;
+}
+
+@keyframes baglan-nefes {
+  50% {
+    transform: scale(0.86);
+    border-radius: var(--r-lg);
+  }
+}
+
+.baglan-govde h1 {
+  margin: 0;
+  font-family: var(--yazi-baslik);
+  font-size: clamp(32px, 9vw, 44px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.baglan-adimlar {
+  display: grid;
+  gap: var(--b1);
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--soluk);
+}
+
+.baglan-kod {
+  height: 64px;
+  font-size: 30px;
+  text-align: center;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}
+
+.baglan-dugme {
+  justify-content: center;
+  min-height: 52px;
+  font-size: var(--t-md);
+}
+
+.baglan-durum {
+  min-height: 1.4em;
+  margin: 0;
+  text-align: center;
+}
+
+.baglan-not {
+  margin: 0;
+  font-size: var(--t-xs);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .baglan-kare {
+    animation: none;
+  }
+}
+
+/* ------------------------------------- ilk açılışta sunucuya ulaşılamadı */
+.acilamadi-govde {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--b3);
+  width: min(400px, 100%);
+  margin: 0 auto;
+  padding: var(--b5);
+}
+
+.acilamadi-govde h1 {
+  margin: 0;
+  font-family: var(--yazi-baslik);
+  font-size: clamp(32px, 9vw, 44px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.acilamadi-govde p {
+  margin: 0 0 var(--b2);
+}
+
+/* ------------------------------------------ eşitleme durumu (yalnız telefonda) */
+.esitleme-durumu {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--b5) + var(--dokunma) + var(--b3) + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: var(--katman-bildirim);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--b2);
+  max-width: calc(100vw - 2 * var(--b4));
+  min-height: var(--dokunma);
+  padding: 0 var(--b4) 0 var(--b3);
+  border-radius: var(--r-tam);
+  background: var(--siyah);
+  color: var(--beyaz);
+  border: 1px solid color-mix(in srgb, var(--beyaz) 35%, transparent);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.35);
+  font: 500 var(--t-xs) / 1.2 var(--yazi-mono);
+  cursor: pointer;
+  animation: esd-gir var(--sure-orta) var(--egri-cikis);
+}
+
+.esitleme-durumu[hidden] {
+  display: none;
+}
+
+.esitleme-durumu:focus-visible {
+  outline: 2px solid var(--beyaz);
+  outline-offset: 3px;
+}
+
+.esd-yazi {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.esd-nokta {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.esitleme-durumu.kapali .esd-nokta {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
+.esitleme-durumu.akiyor .esd-nokta {
+  animation: esd-nabiz 0.9s var(--egri) infinite alternate;
+}
+
+@keyframes esd-gir {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+}
+
+@keyframes esd-nabiz {
+  to { opacity: 0.25; transform: scale(0.7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .esitleme-durumu,
+  .esd-nokta {
+    animation: none !important;
+  }
+}
+
+.tel-role {
+  margin: 0;
+  font-size: var(--t-xs);
+}
+
+.tel-role.uyari {
+  opacity: 1;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}

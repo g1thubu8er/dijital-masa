@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Dijital Masa · Özellik kataloğu</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/yazilar.css">
+  <link rel="stylesheet" href="../css/tokenlar.css">
+  <link rel="stylesheet" href="katalog.css">
+  <link rel="stylesheet" href="../css/yumusak.css">
+  <script src="veri.js" defer></script>
+  <script src="katalog.js" defer></script>
+  <script type="module" src="../js/iz.js"></script>
+</head>
+<body class="zemin-siyah">
+  <header class="k-ust">
+    <a class="k-marka" href="../">Dijital Masa</a>
+    <span class="k-mono k-soluk">Özellik kataloğu · 12 Aralık 2026</span>
+  </header>
+
+  <main>
+    <section class="k-giris">
+      <h1>Bitenleri gör,<br>kalanı unutma.</h1>
+      <p>Dijital Masa’nın amacına hizmet edebilecek otuz özellik. Her biri harcanacak emek ve ekrana getireceği dikkat yüküyle tartıldı.</p>
+    </section>
+
+    <section class="k-bolum" aria-labelledby="b-onerilen">
+      <div class="k-bolum-ust">
+        <h2 id="b-onerilen">Eklenen altı</h2>
+        <span class="k-mono k-soluk">12 Aralık 2026’da kuruldu</span>
+      </div>
+      <div class="k-izgara k-onerilen" id="onerilen"></div>
+    </section>
+
+    <section class="k-bolum" aria-labelledby="b-tumu">
+      <div class="k-bolum-ust">
+        <h2 id="b-tumu">Bütün katalog</h2>
+        <div class="k-secici" id="filtre" role="radiogroup" aria-label="Kategori"></div>
+      </div>
+      <div class="k-izgara" id="tumu"></div>
+    </section>
+
+    <section class="k-bolum k-kurulu zemin-beyaz" aria-labelledby="b-kurulu">
+      <div class="k-bolum-ust">
+        <h2 id="b-kurulu">Şu an kurulu</h2>
+        <span class="k-mono k-soluk">Sürüm 1.1</span>
+      </div>
+      <dl id="kurulu"></dl>
+    </section>
+
+    <footer class="k-alt">
+      <span class="k-mono">Ölçek</span>
+      <span class="k-mono k-soluk">Emek: ■□□ küçük · ■■□ orta · ■■■ büyük</span>
+      <span class="k-mono k-soluk">Dikkat yükü: ekrana getirdiği yeni öğe ve uyarı miktarı</span>
+    </footer>
+  </main>
+
+  <noscript><p class="k-mono">Kataloğu görmek için JavaScript gerekir.</p></noscript>
+</body>
+</html>

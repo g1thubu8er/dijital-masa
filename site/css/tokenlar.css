@@ -1,0 +1,91 @@
+/* ==========================================================================
+   Tezgâh tasarım belirteçleri
+   Renk: yalnız siyah ve beyaz. Gri, bu ikisinin saydam karışımıyla türetilir
+   ve yalnız çizgi, ikincil yazı ve geçiş gradyanlarında kullanılır.
+   Biçim: bütün köşeler keskin (yarıçap 0). Kare, ana biçimdir.
+   ========================================================================== */
+
+:root {
+  --siyah: #000;
+  --beyaz: #fff;
+
+  --yazi-baslik: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --yazi-govde: "IBM Plex Sans", system-ui, sans-serif;
+  --yazi-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* boşluk ölçeği (4 px tabanlı) */
+  --b1: 4px;
+  --b2: 8px;
+  --b3: 12px;
+  --b4: 16px;
+  --b5: 24px;
+  --b6: 32px;
+  --b7: 48px;
+  --b8: 64px;
+
+  /* yazı ölçeği */
+  --t-xs: 11px;
+  --t-sm: 13px;
+  --t-md: 15px;
+  --t-lg: 20px;
+  --t-xl: 32px;
+  --t-2xl: 56px;
+  --t-3xl: 104px;
+
+  --ust-yukseklik: 72px;
+  --dokunma: 44px;
+
+  /* köşeler: keskin hat yok, her yüzey yumuşak */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  --r-tam: 999px;
+
+  /* hareket: yumuşak başlayıp yumuşak biten eğriler, ani sıçrama yok */
+  --egri: cubic-bezier(0.65, 0, 0.35, 1);
+  --egri-cikis: cubic-bezier(0.22, 1, 0.36, 1);
+  --sure-kisa: 220ms;
+  --sure-orta: 380ms;
+  --sure-uzun: 620ms;
+  --katman-iz: 100;
+
+  --katman-perde: 50;
+  --katman-isik: 60;
+  --katman-bildirim: 80;
+}
+
+/* Her görünüm iki renkten birini zemin, ötekini mürekkep seçer.
+   Bütün bileşenler yalnız bu değişkenleri kullanır; böylece aynı bileşen
+   siyah ve beyaz zeminde ters çevrilmiş olarak çalışır. */
+.zemin-siyah {
+  --zemin: var(--siyah);
+  --murekkep: var(--beyaz);
+}
+
+.zemin-beyaz {
+  --zemin: var(--beyaz);
+  --murekkep: var(--siyah);
+}
+
+.zemin-siyah,
+.zemin-beyaz {
+  --cizgi: color-mix(in srgb, var(--murekkep) 15%, var(--zemin));
+  --cizgi-guclu: color-mix(in srgb, var(--murekkep) 36%, var(--zemin));
+  --soluk: color-mix(in srgb, var(--murekkep) 62%, var(--zemin));
+  --yuzey: color-mix(in srgb, var(--murekkep) 4%, var(--zemin));
+  --yuzey-guclu: color-mix(in srgb, var(--murekkep) 9%, var(--zemin));
+  --gradyan-yuzey: linear-gradient(
+    165deg,
+    var(--zemin) 35%,
+    color-mix(in srgb, var(--murekkep) 9%, var(--zemin)) 100%
+  );
+  background: var(--zemin);
+  color: var(--murekkep);
+  color-scheme: dark;
+}
+
+.zemin-beyaz {
+  color-scheme: light;
+}
