@@ -9,6 +9,8 @@ const KATEGORILER = [
   ['icerik', 'İçerik'],
   ['duzen', 'Düzen ve güvenlik'],
   ['gorunum', 'Görünüm'],
+  ['telefon', 'Telefon'],
+  ['yardimci', 'Yardımcı'],
 ];
 
 const OZELLIKLER = [
@@ -104,10 +106,10 @@ const OZELLIKLER = [
 
   // ------------------------------------------------------------------ içerik
   {
-    no: 15, kat: 'icerik', ad: 'Genel arama', onerilen: false, emek: 2, dikkat: 1,
-    ozet: 'Ctrl+K: klasör, konu, not, dosya adı ve PDF içindeki metin.',
+    no: 15, kat: 'icerik', ad: 'Genel arama', onerilen: false, kurulu: true, emek: 2, dikkat: 1,
+    ozet: 'Ctrl+K: klasör, grup, konu, not, hatırlatma ve dosya adlarında arama; etiketle süzme.',
     neden: 'Klasör sayısı arttıkça “o formül hangi nottaydı” sorusu zaman yer. Arama, düzen kurma yükünü kaldırır.',
-    nasil: 'Siyah ekranın ortasında tek satır; sonuçlar yazdıkça düşer. PDF metni pdftotext ile çıkarılır.',
+    nasil: 'Ortada tek satır; sonuçlar yazdıkça düşer, Türkçe harfsiz de bulur. #not, #konu, #belge yazarak daraltılır. PDF’in içindeki metin ayrı özellik olarak aşağıda (PDF içinde arama).',
   },
   {
     no: 16, kat: 'icerik', ad: 'Formüllü notlar', onerilen: false, emek: 2, dikkat: 1,
@@ -160,10 +162,10 @@ const OZELLIKLER = [
     nasil: 'Depo menüsünde “Silinenler”. 30 günden eskiler sorulup temizlenir.',
   },
   {
-    no: 24, kat: 'duzen', ad: 'Telefondan okuma', onerilen: false, emek: 3, dikkat: 2,
-    ozet: 'Ev ağı ya da Tailscale üzerinden salt okunur mobil görünüm.',
-    neden: 'Yolda konu listesine ve notlara bakmak; ama yazma bilgisayarda kalır, eşitleme derdi olmaz.',
-    nasil: 'Sunucu isteğe bağlı olarak ağa açılır; parola ve salt okunur kip zorunlu.',
+    no: 24, kat: 'duzen', ad: 'Telefondan okuma', onerilen: false, kurulu: true, emek: 3, dikkat: 2,
+    ozet: 'Telefon uygulaması: okuma ve yazma, çevrimdışı çalışır, bilgisayara röle üzerinden bağlanır.',
+    neden: 'Yolda konu listesine bakmak, not almak ve dosya yakalamak. Bilgisayar kapalı ya da uyuyorsa da uygulama kayıtlı veriyle açılır.',
+    nasil: 'Değişiklikler çevrimdışıyken telefonda kuyruğa girer, bilgisayar açılınca eşitlenir. Eşleştirme kodu ve cihaz anahtarı zorunlu.',
   },
   {
     no: 25, kat: 'duzen', ad: 'Klasör raporu', onerilen: false, emek: 2, dikkat: 1,
@@ -203,6 +205,146 @@ const OZELLIKLER = [
     neden: 'Çok klasörde adı okumadan tanımak; ama renk yok, yalnız gri ton.',
     nasil: 'Görsellerden biri “kapak yap” ile kareye düşük opaklıkta yerleşir.',
   },
+  // ------------------------------------------------------------ telefon
+  {
+    no: 31, kat: 'telefon', ad: 'Hızlı yakalama', siradaki: true, emek: 1, dikkat: 1,
+    ozet: 'Telefonda tek dokunuşla fotoğraf çek ya da ses kaydet; doğrudan klasörün ilgili bölümüne girsin.',
+    neden: 'Tahta ya da defter sayfasını çekmek için önce galeriden seçmek, yakalamanın en sık atlanan adımıdır. Çevrimdışı kuyruk zaten var: bilgisayar uyuyorsa da kayıt kaybolmaz.',
+    nasil: 'Görseller ve Ses panelinde “Çek” düğmesi kamerayı ya da mikrofonu açar. Kayıt kuyruğa girer, bilgisayar açılınca eşitlenir.',
+  },
+  {
+    no: 32, kat: 'telefon', ad: 'Paylaş menüsünden ekleme', emek: 3, dikkat: 1,
+    ozet: 'WhatsApp’taki PDF ya da görseli telefonun paylaş menüsünden “Dijital Masa”ya gönder.',
+    neden: 'Ders notları ve slaytlar çoğunlukla sohbetlerden gelir; indirip yeniden yüklemek yerine tek adımda eklenmeli.',
+    nasil: 'Uygulama telefona kurulunca paylaşım hedefi olarak görünür. Gelen dosya Gelen kutusu’na düşer, klasöre sonra taşınır.',
+  },
+  {
+    no: 33, kat: 'telefon', ad: 'Telefona bildirim', emek: 3, dikkat: 2,
+    ozet: 'Hatırlatmalar bilgisayardaki masaüstü bildirimine ek olarak telefona da gelir.',
+    neden: 'Bildirim bugün yalnızca bilgisayar açıkken ve başındayken işe yarıyor; ders arasında çoğu insan telefona bakar.',
+    nasil: 'Web Push ile gönderilir. Röle veri saklamadığı için hatırlatma zamanlarının rölede de durması gerekir; emeğin büyük kısmı bu.',
+  },
+  {
+    no: 34, kat: 'telefon', ad: 'QR ile eşleştirme', emek: 1, dikkat: 1,
+    ozet: 'Telefonu eşleştirirken kodu yazmak yerine bilgisayardaki QR’yi okut.',
+    neden: 'Eşleştirme kodu uzun ve tek kullanımlık; yeni telefon ya da yeniden eşleşmede yazım hatası bıktırır.',
+    nasil: 'Bilgisayardaki eşleştirme penceresi kodu QR olarak da çizer; telefon kamerayla okuyunca adres ve kod kendiliğinden dolar.',
+  },
+  {
+    no: 35, kat: 'telefon', ad: 'Uygulama kısayolları', emek: 1, dikkat: 1,
+    ozet: 'Ana ekran simgesine uzun basınca “Yeni not”, “Ara” ve “Odaklan” kısayolları çıkar.',
+    neden: 'En sık işler (not al, bir şey bul, çalışmaya başla) iki seviye gezinmeden tek dokunuşa iner.',
+    nasil: 'Manifest’e kısayol listesi eklenir; adresler uygulamanın mevcut rotalarına gider. “Yeni not” son açılan klasörün Notlar paneline açar.',
+  },
+  {
+    no: 36, kat: 'telefon', ad: 'Telefon kilidi', emek: 2, dikkat: 1,
+    ozet: 'Uygulama açılırken parmak izi ya da ekran kilidi sorulur.',
+    neden: 'Telefonda notlar, PDF’ler ve eşleştirme anahtarı durur; telefon başkasının eline geçerse uygulamanın kendi başına açılmaması gerekir.',
+    nasil: 'WebAuthn ile cihaz doğrulaması; ayarlarda aç/kapa. Uygulama arka plandan dönünce belirli bir süre sonra yeniden sorar.',
+  },
+  // ------------------------------------------------------------ içerik
+  {
+    no: 37, kat: 'icerik', ad: 'Bağlantı kartı', emek: 2, dikkat: 1,
+    ozet: 'Klasöre web sayfası adresi kaydedilir; başlığı ve okunabilir metni de saklanır.',
+    neden: 'Ders için bulunan makale ya da duyuru sekmelerde kaybolur; sayfa kaldırılsa bile metin elde kalır.',
+    nasil: 'Klasörde sekizinci kart: adres yapıştırılınca sunucu sayfayı çekip başlık ve metni Markdown olarak depoya yazar.',
+  },
+  {
+    no: 38, kat: 'icerik', ad: 'Not şablonları', emek: 1, dikkat: 1,
+    ozet: 'Yeni not boş sayfa yerine seçilen iskeletle açılır: ders notu, soru-cevap, Cornell, okuma özeti.',
+    neden: 'Boş sayfa notu başlatmayı zorlaştırır; iskelet aynı dersin notlarının aynı düzende olmasını da sağlar, aramayı kolaylaştırır.',
+    nasil: '“Not” düğmesinin yanında küçük seçici. Şablonlar depoda düz metin dosyası olarak durur, istenen düzenlenir.',
+  },
+  {
+    no: 39, kat: 'icerik', ad: 'Soru kartları', siradaki: true, emek: 3, dikkat: 1,
+    ozet: 'Notta “soru :: cevap” yazılan satır çalışma kartı olur; kartlar aralıklı tekrarla geri gelir.',
+    neden: 'Konu tekrarı “bu konuyu gördüm mü” sorusunu yanıtlar; sınavdan önce işe yarayan ise “cevabı hatırlıyor muyum”u ölçmektir. Aralıklı tekrar mantığı zaten var.',
+    nasil: 'Notlar panelinde çalışma ekranı: önce soru, dokununca cevap, sonra “Bildim / Bilemedim”. Bilinen kart 1, 3, 7, 21 günlük aralıkla yeniden gelir.',
+  },
+  {
+    no: 40, kat: 'icerik', ad: 'Çizim notu', emek: 3, dikkat: 1,
+    ozet: 'Parmak ya da kalemle çizilen tek sayfalık not: formül, şema, grafik.',
+    neden: 'Devre şeması ve grafik klavyeyle yazılmaz; fotoğraf çekmek ise sonradan düzenlenemez.',
+    nasil: 'Notlar panelinde “Çizim”: siyah zeminde beyaz çizgi, SVG olarak kaydedilir. Telefonda da çalışır, çevrimdışı kuyruğa girer.',
+  },
+  {
+    no: 41, kat: 'icerik', ad: 'PDF içinde arama', siradaki: true, emek: 2, dikkat: 1,
+    ozet: 'Ctrl+K araması PDF’lerin içindeki metni de bulur.',
+    neden: 'Genel arama bugün dosya adlarını ve yazılmış notları tarıyor; slaytta ya da ders kitabında geçen terim bulunamıyor.',
+    nasil: 'PDF yüklenince sunucu bir kez pdftotext ile metne çevirip dizine yazar. Sonuçta sayfa numarası görünür, okuyucu o sayfada açılır.',
+  },
+  // ------------------------------------------------------------ ilerleme
+  {
+    no: 42, kat: 'ilerleme', ad: 'Ödev ve teslimler', siradaki: true, emek: 2, dikkat: 1,
+    ozet: 'Klasöre birden fazla tarihli ödev eklenir; takvimde ve klasör karesinde görünür.',
+    neden: 'Sınav tarihi klasör başına tek; ödev, proje teslimi ve laboratuvar raporu gibi küçük tarihler arada kayboluyor.',
+    nasil: 'Konular panelinde “Teslim” satırı: ad ve tarih. Takvimde sınavın yanında çıkar; kare üzerindeki sayaç en yakın tarihi gösterir.',
+  },
+  // ------------------------------------------------------------ hatırlatma
+  {
+    no: 43, kat: 'hatirlatma', ad: 'Yinelenen hatırlatma', siradaki: true, emek: 1, dikkat: 1,
+    ozet: 'Hatırlatma her gün, her hafta ya da seçilen günlerde kendini yeniler.',
+    neden: 'Haftalık laboratuvar raporu ya da pazartesi tekrarı gibi düzenli işler için aynı hatırlatmayı her seferinde yeniden kurmak gerekiyor.',
+    nasil: 'Hatırlatma kurarken “Yinele” seçeneği. Bildirim gidince sunucu bir sonraki vakti yazar; takvimde yalnızca yaklaşan örnek görünür.',
+  },
+  {
+    no: 44, kat: 'hatirlatma', ad: 'Sessiz saatler', emek: 1, dikkat: 1,
+    ozet: 'Seçilen saatlerde (örneğin 23:00–07:00) bildirim gitmez, sabaha ertelenir.',
+    neden: 'Gece geç bildirim uykuyu böler; kaçırılan hatırlatma ise sabah ilk iş görünür.',
+    nasil: 'Ayarlarda iki saat seçilir. Görevci o aralıktaki hatırlatmaları bekletir, aralık bitince tek seferde gönderir.',
+  },
+  // ------------------------------------------------------------ odak
+  {
+    no: 45, kat: 'odak', ad: 'Odakta bildirimleri sustur', emek: 1, dikkat: 1,
+    ozet: 'Odak zamanlayıcı çalışırken GNOME “Rahatsız etme” otomatik açılır, bitince eski haline döner.',
+    neden: 'Odak ekranı dikkati toplar ama araya giren mesaj balonu hepsini bozar.',
+    nasil: 'Başlarken bildirim bantları kapatılır, bitirme ya da Esc ile geri yüklenir; uygulama çökerse sunucu açılışta eski değeri onarır. Yalnız bilgisayarda çalışır.',
+  },
+  {
+    no: 46, kat: 'odak', ad: 'Odak serisi ve mola', emek: 1, dikkat: 1,
+    ozet: 'Dört odak turundan sonra uzun mola; mola ayrı geri sayar. Üst üste çalışılan gün sayısı tek rakamla görünür.',
+    neden: '25 dakika bitince ne yapılacağı belli değilse oturum dağılır. Ardışık gün sayısı da küçük ama güçlü bir devam nedeni.',
+    nasil: 'Odak ekranının altında dört küçük kare; tur bitince biri dolar. Gün sayısı yalnızca istenirse ana ekranın köşesinde çıkar.',
+  },
+  // ------------------------------------------------------------ düzen ve güvenlik
+  {
+    no: 47, kat: 'duzen', ad: 'Obsidian’a dışa aktarma', siradaki: true, emek: 2, dikkat: 1,
+    ozet: 'Klasör Markdown dosyaları olarak dışa aktarılır: konular onay kutulu liste, notlar ayrı dosya, ekler yanında.',
+    neden: 'Veri kilidi olmasın: ders notları Obsidian kasasında ya da başka bir araçta da kullanılabilsin. Depo zaten gerçek dizinlerden oluşuyor.',
+    nasil: 'Klasör menüsünde “Dışa aktar”; seçilen dizine ya da .zip dosyasına yazar. Obsidian’dan geri alma ayrı bir özellik olabilir.',
+  },
+  {
+    no: 48, kat: 'duzen', ad: 'Yedeği dışarı kopyalama', emek: 2, dikkat: 1,
+    ozet: 'Günlük yedek ikinci bir yere de kopyalanır: harici disk ya da Google Drive klasörü.',
+    neden: 'Yedek bugün bilgisayarın kendi /mnt/veri diskinde duruyor; bilgisayar gidince ikisi birlikte gider.',
+    nasil: 'Ayarlarda hedef dizin seçilir (örneğin Drive’ın eşitlenen klasörü). Yedek bitince tar.gz oraya da kopyalanır, son 7 tutulur.',
+  },
+  // ------------------------------------------------------------ görünüm
+  {
+    no: 49, kat: 'gorunum', ad: 'Grup simgesi', emek: 1, dikkat: 1,
+    ozet: 'Her gruba küçük bir çizgi ikonu seçilir; grup karesinin köşesinde görünür.',
+    neden: 'Gruplar arttıkça yalnız adla ayırt etmek yavaşlar; siyah-beyaz ortamda ayırt eden tek şey şekil olur.',
+    nasil: 'Grup menüsünde yeniden adlandırmanın yanında ikon seçici (kitap, deney tüpü, kod gibi yirmi kadar). İkonlar mevcut Lucide kümesinden gelir.',
+  },
+  {
+    no: 50, kat: 'gorunum', ad: 'Akıllı sıralama', emek: 1, dikkat: 1,
+    ozet: 'Ana ekran kareleri elle, sınav tarihine ya da son açılana göre sıralanabilir.',
+    neden: 'Sınavı yaklaşan klasörün en üstte olması, her sabah sürükleyerek düzenlemekten iyidir.',
+    nasil: 'Düzenle kipinde sıralama seçici. Elle sıralama varsayılan kalır ve kendi sırası saklanır; gruplar kendi içinde aynı kuralla sıralanır.',
+  },
+  // ------------------------------------------------------------ yardımcı (yerel yapay zekâ)
+  {
+    no: 51, kat: 'yardimci', ad: 'PDF’ten konu listesi', emek: 3, dikkat: 1,
+    ozet: 'Ders planı ya da müfredat PDF’inden konu listesi çıkarılır.',
+    neden: 'Dönem başında onlarca konuyu elle yazmak, üç durumlu konu ve tekrar özelliklerinin kullanılmasını geciktirir.',
+    nasil: 'PDF’in yanında “Konulara çevir”: bilgisayardaki yerel Ollama modeli metinden başlıkları çıkarır, onaylayınca konular eklenir. Hiçbir şey buluta gitmez.',
+  },
+  {
+    no: 52, kat: 'yardimci', ad: 'Notlardan çalışma sorusu', emek: 3, dikkat: 1,
+    ozet: 'Bir not seçilince yerel model ondan çoktan seçmeli ya da kısa cevaplı sorular üretir.',
+    neden: 'Kendini sınamak okumaktan çok daha iyi öğretir ama soru yazmak zaman alır.',
+    nasil: 'Not menüsünde “Soru üret”; sorular Soru kartları destesine eklenir. Model yanılırsa kart düzenlenir ya da silinir.',
+  },
 ];
 
 const KURULU = [
@@ -221,4 +363,9 @@ const KURULU = [
   ['Hatırlatmalar', 'Klasörde yedinci kart; vakti gelince masaüstü bildirimi.'],
   ['Aralıklı tekrar', 'Biten konu 1, 3, 7, 21 gün sonra “Tekrar ettim” ile geri gelir.'],
   ['Otomatik yedek', 'Günlük .tar.gz, /mnt/veri/tezgah-yedek, son 7 tane.'],
+  ['Takvim', 'Ayın günleri; sınav, hatırlatma, tekrar ve biten konular gün gün görünür.'],
+  ['Gruplar', 'Düzenle kipinde seçilen klasörler çekmece görünümlü tek kare olur; grup kendi sayfasında açılır.'],
+  ['Genel arama', 'Ctrl+K; klasör, konu, not, hatırlatma ve dosya adları, etiketlerle süzme.'],
+  ['Telefon uygulaması', 'Çevrimdışı çalışan uygulama; Cloudflare rölesiyle bilgisayara bağlanır, değişiklikler kuyruğa alınır.'],
+  ['Açık ve koyu tema', 'Ana ekrandaki düğmeyle değişir; ikonlar Lucide, simge çekmece işaretli.'],
 ];

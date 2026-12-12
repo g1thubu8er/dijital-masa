@@ -60,6 +60,7 @@
   let secili = 'hepsi';
 
   onerilen.append(...OZELLIKLER.filter((o) => o.onerilen).map(kart));
+  document.getElementById('siradaki').append(...OZELLIKLER.filter((o) => o.siradaki).map(kart));
 
   function tumunuCiz() {
     const liste = OZELLIKLER.filter((o) => secili === 'hepsi' || o.kat === secili);
@@ -121,7 +122,7 @@
     el('div', { class: 'k-ayrinti-ust' },
       el('button', { class: 'k-geri', type: 'button', 'aria-label': 'Kataloğa dön', title: 'Geri (Esc)', on: { click: kapat } },
         svg('<path d="M20 12H4M10 6l-6 6 6 6"/>')),
-      el('span', { class: 'k-mono k-soluk', text: `${String(o.no).padStart(2, '0')} · ${katAdi[o.kat]}${o.kurulu ? ' · kuruldu' : o.onerilen ? ' · önerilen' : ''}` }),
+      el('span', { class: 'k-mono k-soluk', text: `${String(o.no).padStart(2, '0')} · ${katAdi[o.kat]}${o.kurulu ? ' · kuruldu' : o.onerilen ? ' · önerilen' : o.siradaki ? ' · sıradaki' : ''}` }),
       el('span', { class: 'k-ayrinti-gezin' },
         el('button', { class: 'k-geri', type: 'button', 'aria-label': 'Önceki özellik', on: { click: () => degistir(komsu(-1)) } }, svg('<path d="M15 5l-7 7 7 7"/>')),
         el('button', { class: 'k-geri', type: 'button', 'aria-label': 'Sonraki özellik', on: { click: () => degistir(komsu(1)) } }, svg('<path d="M9 5l7 7-7 7"/>')))),
