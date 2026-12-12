@@ -50,9 +50,22 @@ jobs:
           yetki="Authorization: Bearer ${CLOUDFLARE_API_TOKEN}"
           hesap=$(curl -fsS -H "$yetki" "$api/accounts" | jq -r '.result[0].id // empty')
           [ -n "$hesap" ] || { echo "::error::Cloudflare hesabı bulunamadı"; exit 1; }
-          yanit=$(curl -sS -X PUT -H "$yetki" -H 'Content-Type: application/json' \
-            --data "$(jq -cn --arg a "$ALT_ALAN" '{subdomain: $a}')" "$api/accounts/$hesap/workers/subdomain")
-          jq -e '.success' <<<"$yanit" >/dev/null || { echo "::error::$(jq -c '.errors' <<<"$yanit")"; exit 1; }
+          adres="$api/accounts/$hesap/workers/subdomain"
+          # eski ad kayıtlara düşmesin (e-postadan türemiş olabilir)
+          eski=$(curl -fsS -H "$yetki" "$adres" | jq -r '.result.subdomain // empty')
+          if [ -n "$eski" ]; then echo "::add-mask::$eski"; fi
+          if [ "$eski" = "$ALT_ALAN" ]; then echo "Alt alan adı zaten $ALT_ALAN"; exit 0; fi
+          koy() {
+            curl -sS -X PUT -H "$yetki" -H 'Content-Type: application/json' \
+              --data "$(jq -cn --arg a "$1" '{subdomain: $a}')" "$adres"
+          }
+          # Cloudflare var olan adı doğrudan değiştirmiyor (10036): önce sil, sonra yenisini koy
+          if [ -n "$eski" ]; then curl -fsS -X DELETE -H "$yetki" "$adres" >/dev/null; fi
+          yanit=$(koy "$ALT_ALAN")
+          if ! jq -e '.success' <<<"$yanit" >/dev/null; then
+            if [ -n "$eski" ]; then koy "$eski" >/dev/null || true; fi   # röle adressiz kalmasın
+            echo "::error::$(jq -c '.errors' <<<"$yanit")"; exit 1
+          fi
           echo "Alt alan adı değişti: $ALT_ALAN.workers.dev"
       - name: Röleyi dağıt
         id: dagit
