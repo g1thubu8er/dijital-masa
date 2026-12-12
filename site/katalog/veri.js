@@ -46,10 +46,10 @@ const OZELLIKLER = [
     nasil: 'Konu satırında üç küçük kare; dolu kare sayısı ağırlık.',
   },
   {
-    no: 6, kat: 'ilerleme', ad: 'Konuya bağlantı', onerilen: false, emek: 2, dikkat: 1,
+    no: 6, kat: 'ilerleme', ad: 'Konuya bağlantı', kurulu: true, emek: 2, dikkat: 1,
     ozet: 'Bir konuya PDF sayfası, not, görsel ya da ses kaydı bağlanır.',
     neden: 'Konuyu tekrar ederken kaynağı aramak dikkati dağıtır; bağlantı tek tıkla doğru sayfayı açar.',
-    nasil: 'Konu satırında küçük ataş; tıklayınca bağlı öğeler açılır.',
+    nasil: 'Konu satırında küçük ataş; tıklayınca bağlı PDF sayfası, not, görsel ya da ses kaydı seçilir. Bağlı öğeye tıklamak paneli o yerde açar.',
   },
 
   // -------------------------------------------------------------------- odak
@@ -66,10 +66,10 @@ const OZELLIKLER = [
     nasil: 'Klasörün altında 7×12 küçük kare. Odak zamanlayıcı ve konu işaretlemeleri besler.',
   },
   {
-    no: 9, kat: 'odak', ad: '“Şimdi” kipi', onerilen: false, emek: 1, dikkat: 1,
+    no: 9, kat: 'odak', ad: '“Şimdi” kipi', kurulu: true, emek: 1, dikkat: 1,
     ozet: 'Ana ekran yerine tek bir cümle: en yakın sınavın sıradaki konusu.',
     neden: 'Ne çalışacağına karar vermek de dikkat harcar. Karar uygulamada verilmiş olarak gelir.',
-    nasil: 'Boşluk tuşu: “Diferansiyel Denklemler · Laplace dönüşümü · 18 gün”. Enter ile konu açılır.',
+    nasil: 'Ana ekranda Boşluk tuşu ya da “Şimdi” düğmesi: en yakın sınavın sıradaki konusu tek cümleyle gelir; Enter konuyu açar. Sınav yoksa boş zaman önerilir.',
   },
   {
     no: 10, kat: 'odak', ad: 'Tam ekran okuma', onerilen: false, emek: 1, dikkat: 1,
@@ -98,10 +98,10 @@ const OZELLIKLER = [
     nasil: 'Ana ekranın üstünde ince beyaz şerit; tıklayınca yakınlaşarak açılır.',
   },
   {
-    no: 14, kat: 'hatirlatma', ad: 'Takvime aktarma', onerilen: false, emek: 1, dikkat: 1,
+    no: 14, kat: 'hatirlatma', ad: 'Takvime aktarma', kurulu: true, emek: 1, dikkat: 1,
     ozet: 'Sınav tarihleri ve hatırlatmalar .ics olarak Google Takvim’e.',
     neden: 'Telefon zaten takvimi gösteriyor; Dijital Masa’yı telefona taşımadan hatırlatmalar cebe gelir.',
-    nasil: 'Sunucu sabit bir .ics adresi yayınlar; takvim abone olur.',
+    nasil: 'Takvim başlığındaki “Takvime aktar” düğmesi gizli bir .ics adresi verir; Google Takvim’e “URL’den ekle” ile abone olunur. Adres istenince yenilenir. Yinelenen hatırlatmalar RRULE olarak gider.',
   },
 
   // ------------------------------------------------------------------ içerik
@@ -112,16 +112,16 @@ const OZELLIKLER = [
     nasil: 'Ortada tek satır; sonuçlar yazdıkça düşer, Türkçe harfsiz de bulur. #not, #konu, #belge yazarak daraltılır. PDF’in içindeki metin ayrı özellik olarak aşağıda (PDF içinde arama).',
   },
   {
-    no: 16, kat: 'icerik', ad: 'Formüllü notlar', onerilen: false, emek: 2, dikkat: 1,
+    no: 16, kat: 'icerik', ad: 'Formüllü notlar', kurulu: true, emek: 2, dikkat: 1,
     ozet: 'Notlarda Markdown ve $L\\{f\\}$ gibi LaTeX formüller düzgün görünür.',
     neden: 'Mühendislik notlarının yarısı formül; düz metinde okunmaz.',
-    nasil: 'Yazarken düz metin, odak not dışına çıkınca biçimli görünüm (KaTeX, yerel).',
+    nasil: 'Yazarken düz metin; odak not dışına çıkınca biçimli görünüm (başlık, liste, kalın, bağlantı, $…$ ve $$…$$ formüller). KaTeX bilgisayarda yerel durur, internet gerekmez; biçimli görünüme tıklayınca not yeniden düzenlenir.',
   },
   {
-    no: 17, kat: 'icerik', ad: 'PDF’te kaldığın yer', onerilen: false, emek: 3, dikkat: 1,
+    no: 17, kat: 'icerik', ad: 'PDF’te kaldığın yer', kurulu: true, emek: 3, dikkat: 1,
     ozet: 'Her PDF son okunan sayfadan açılır; sayfaya yer imi konabilir.',
     neden: 'Uzun ders kitabında sayfa aramak her oturumun ilk beş dakikasını yer.',
-    nasil: 'Yerleşik okuyucu yerine pdf.js; listede “s. 34 / 120”.',
+    nasil: 'Yerleşik okuyucu pdf.js ile değişti: sayfa/yakınlaştırma/arama çubuğu, yer imleri. Son sayfa 1 sn içinde kaydedilir (telefon ve bilgisayar ortak); listede “s. 34 / 120”, açınca o sayfadan devam.',
   },
   {
     no: 18, kat: 'icerik', ad: 'Ses kaydını yazıya dökme', onerilen: false, emek: 3, dikkat: 1,
@@ -136,10 +136,10 @@ const OZELLIKLER = [
     nasil: 'Sistem kısayolu (Super+T). Ana ekranda kesikli çerçeveli tek kare.',
   },
   {
-    no: 20, kat: 'icerik', ad: 'Görsele not', onerilen: false, emek: 1, dikkat: 1,
+    no: 20, kat: 'icerik', ad: 'Görsele not', kurulu: true, emek: 1, dikkat: 1,
     ozet: 'Panodaki görsele kısa açıklama ve etiket.',
     neden: 'Tahta fotoğrafı üç hafta sonra bağlamsız kalır; tek satır not onu yeniden anlamlı kılar.',
-    nasil: 'Işık kutusunun altında tek satır yazı alanı.',
+    nasil: 'Işık kutusunda görselin altında tek satır yazı alanı; yazdıkça kaydedilir, panodaki görsellerde de görünür.',
   },
 
   // ------------------------------------------------------- düzen ve güvenlik
@@ -213,16 +213,16 @@ const OZELLIKLER = [
     nasil: 'Telefonda klasör ekranının altında “Fotoğraf” ve “Ses” düğmeleri durur: Fotoğraf kamerayı açar ve çekileni Görseller’e yükler, Ses panelini açıp kaydı hemen başlatır. Görseller panelinde de “Çek” var. Bilgisayar kapalıysa kuyruğa girer, açılınca eşitlenir.',
   },
   {
-    no: 32, kat: 'telefon', ad: 'Paylaş menüsünden ekleme', emek: 3, dikkat: 1,
+    no: 32, kat: 'telefon', ad: 'Paylaş menüsünden ekleme', kurulu: true, emek: 3, dikkat: 1,
     ozet: 'WhatsApp’taki PDF ya da görseli telefonun paylaş menüsünden “Dijital Masa”ya gönder.',
     neden: 'Ders notları ve slaytlar çoğunlukla sohbetlerden gelir; indirip yeniden yüklemek yerine tek adımda eklenmeli.',
-    nasil: 'Uygulama telefona kurulunca paylaşım hedefi olarak görünür. Gelen dosya Gelen kutusu’na düşer, klasöre sonra taşınır.',
+    nasil: 'Uygulama telefona (yeniden) kurulunca paylaş menüsünde “Dijital Masa” görünür. Gelen PDF/görsel/ses Gelen kutusu’na düşer, klasörü seçip “Ekle” denir; internet olmasa da kaybolmaz.',
   },
   {
-    no: 33, kat: 'telefon', ad: 'Telefona bildirim', emek: 3, dikkat: 2,
+    no: 33, kat: 'telefon', ad: 'Telefona bildirim', kurulu: true, emek: 3, dikkat: 2,
     ozet: 'Hatırlatmalar bilgisayardaki masaüstü bildirimine ek olarak telefona da gelir.',
     neden: 'Bildirim bugün yalnızca bilgisayar açıkken ve başındayken işe yarıyor; ders arasında çoğu insan telefona bakar.',
-    nasil: 'Web Push ile gönderilir. Röle veri saklamadığı için hatırlatma zamanlarının rölede de durması gerekir; emeğin büyük kısmı bu.',
+    nasil: 'Telefonda Takvim başlığındaki “Bildirim” düğmesi izin ister ve abone olur. Bilgisayar kapalıyken de gelebilsin diye hatırlatma metni ve vakti röleye (Cloudflare) bırakılır; röle vakti gelince Web Push yollar. “Deneme bildirimi” düğmesi var.',
   },
   {
     no: 34, kat: 'telefon', ad: 'QR ile eşleştirme', emek: 1, dikkat: 1,
@@ -250,10 +250,10 @@ const OZELLIKLER = [
     nasil: 'Klasörde sekizinci kart: adres yapıştırılınca sunucu sayfayı çekip başlık ve metni Markdown olarak depoya yazar.',
   },
   {
-    no: 38, kat: 'icerik', ad: 'Not şablonları', emek: 1, dikkat: 1,
+    no: 38, kat: 'icerik', ad: 'Not şablonları', kurulu: true, emek: 1, dikkat: 1,
     ozet: 'Yeni not boş sayfa yerine seçilen iskeletle açılır: ders notu, soru-cevap, Cornell, okuma özeti.',
     neden: 'Boş sayfa notu başlatmayı zorlaştırır; iskelet aynı dersin notlarının aynı düzende olmasını da sağlar, aramayı kolaylaştırır.',
-    nasil: '“Not” düğmesinin yanında küçük seçici. Şablonlar depoda düz metin dosyası olarak durur, istenen düzenlenir.',
+    nasil: '“Not” düğmesinin yanında şablon seçici (boş, ders notu, soru-cevap, Cornell, okuma özeti). Şablonlar depodaki .sablonlar klasöründe düz metindir; düzenlenebilir, yenisi eklenebilir.',
   },
   {
     no: 39, kat: 'icerik', ad: 'Soru kartları', siradaki: true, emek: 3, dikkat: 1,
@@ -371,4 +371,13 @@ const KURULU = [
   ['Yinelenen hatırlatma', 'Her gün, hafta içi ya da her hafta; bildirimden sonra sıradaki vakte geçer, takvim hepsini gösterir.'],
   ['PDF içinde arama', 'Ctrl+K, PDF’lerin sayfa metnini de arar; sonuç okuyucuyu o sayfada açar.'],
   ['Hızlı yakalama', 'Telefonda klasörden tek dokunuşla fotoğraf çek ya da ses kaydını hemen başlat.'],
+  ['Konuya bağlantı', 'Konu satırında ataş: PDF sayfası, not, görsel ya da ses kaydına tek tıkla gidilir.'],
+  ['“Şimdi” kipi', 'Boşluk tuşu: en yakın sınavın sıradaki konusu tek cümlede; Enter ile açılır.'],
+  ['Takvime aktarma', 'Gizli .ics adresi; sınavlar ve (yinelenen) hatırlatmalar Google Takvim’e abone olur.'],
+  ['Formüllü notlar', 'Markdown ve $…$ / $$…$$ LaTeX; odak dışına çıkınca KaTeX ile biçimli görünüm, internetsiz.'],
+  ['PDF’te kaldığın yer', 'pdf.js okuyucu: kalınan sayfa ve yer imleri cihazlar arasında ortak; listede “s. 34 / 120”.'],
+  ['Görsele not', 'Işık kutusunda görselin altında kısa açıklama.'],
+  ['Not şablonları', 'Yeni not iskeletle açılır; şablonlar depoda düz metin.'],
+  ['Paylaş menüsünden ekleme', 'Telefonda paylaş → Dijital Masa; Gelen kutusu’ndan klasöre eklenir.'],
+  ['Telefona bildirim', 'Hatırlatmalar bilgisayar kapalıyken de telefona (Web Push) gelir; hatırlatma vakitleri röleye bırakılır.'],
 ];

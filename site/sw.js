@@ -19,6 +19,83 @@ async function agdan(istek, sinirli) {
   }
 }
 
+// Paylaş menüsü hedefi (manifest share_target): telefonda bir dosya "Dijital Masa"ya gönderilince tarayıcı buraya
+// POST eder. Dosyalar IndexedDB'deki gelen kutusuna yazılır (js/gelen.js okur); uygulama ?gelen ile açılır.
+// Şema ve ad gelen.js ile aynı olmalı.
+const GELEN_VT = 'dijital-masa-gelen';
+const GELEN_DEPO = 'dosyalar';
+const GELEN_AZAMI = 30; // tek paylaşımda en çok dosya
+const PAYLAS_YOLU = new URL('_paylas', self.registration.scope).pathname;
+
+function gelenAc() {
+  return new Promise((coz, reddet) => {
+    const istek = indexedDB.open(GELEN_VT, 1);
+    istek.onupgradeneeded = () => {
+      if (!istek.result.objectStoreNames.contains(GELEN_DEPO)) istek.result.createObjectStore(GELEN_DEPO, { keyPath: 'id', autoIncrement: true });
+    };
+    istek.onsuccess = () => coz(istek.result);
+    istek.onerror = () => reddet(istek.error);
+  });
+}
+
+async function gelenYaz(dosyalar) {
+  const vt = await gelenAc();
+  try {
+    await new Promise((coz, reddet) => {
+      const islem = vt.transaction(GELEN_DEPO, 'readwrite');
+      for (const d of dosyalar) islem.objectStore(GELEN_DEPO).add({ ad: d.name, tur: d.type, boyut: d.size, zaman: Date.now(), dosya: d });
+      islem.oncomplete = coz;
+      islem.onerror = () => reddet(islem.error);
+      islem.onabort = () => reddet(islem.error);
+    });
+  } finally {
+    vt.close();
+  }
+}
+
+async function paylasimiAl(istek) {
+  try {
+    const form = await istek.formData();
+    const dosyalar = form.getAll('dosyalar').filter((d) => d instanceof File && d.size > 0).slice(0, GELEN_AZAMI);
+    if (dosyalar.length) await gelenYaz(dosyalar);
+  } catch (hata) {
+    console.warn('Paylaşılan dosyalar alınamadı', hata);
+  }
+  return Response.redirect(new URL('./?gelen=1', self.registration.scope).href, 303);
+}
+
+// Web Push (telefona hatırlatma bildirimi): röle vakti gelince şifreli bir yük yollar; userVisibleOnly gereği
+// her push'ta bir bildirim gösterilir. Yük: {id, b: başlık, g: metin}.
+self.addEventListener('push', (olay) => {
+  let yuk = {};
+  try {
+    yuk = olay.data ? olay.data.json() : {};
+  } catch { /* yük çözülemedi: genel bildirim */ }
+  olay.waitUntil(self.registration.showNotification(yuk.b || 'Dijital Masa', {
+    body: yuk.g || 'Hatırlatma',
+    tag: yuk.id || 'hatirlatma',
+    lang: 'tr',
+    icon: 'simge/simge-192.png',
+    badge: 'simge/simge-192.png',
+    data: { adres: './#/takvim' },
+  }));
+});
+
+self.addEventListener('notificationclick', (olay) => {
+  olay.notification.close();
+  const hedef = new URL(olay.notification.data?.adres || './', self.registration.scope).href;
+  olay.waitUntil((async () => {
+    const pencereler = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const acik = pencereler.find((p) => p.url.startsWith(self.registration.scope));
+    if (acik) {
+      await acik.focus();
+      if ('navigate' in acik) await acik.navigate(hedef).catch(() => {});
+    } else {
+      await self.clients.openWindow(hedef);
+    }
+  })());
+});
+
 self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('activate', (olay) => {
@@ -32,6 +109,10 @@ self.addEventListener('activate', (olay) => {
 
 self.addEventListener('fetch', (olay) => {
   const istek = olay.request;
+  if (istek.method === 'POST' && new URL(istek.url).pathname === PAYLAS_YOLU) {
+    olay.respondWith(paylasimiAl(istek));
+    return;
+  }
   if (istek.method !== 'GET' || istek.headers.has('range')) return;
   const adres = new URL(istek.url);
   if (adres.origin !== self.location.origin || adres.pathname.includes('/api/')) return;

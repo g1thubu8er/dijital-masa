@@ -140,9 +140,21 @@ function detayaUygula(oge, hedefKid, veri) {
     } else if (oge.yontem === 'PATCH' && ad) {
       const o = liste.find((x) => x.ad === ad);
       if (o) o.ad = oge.govde.ad;
+    } else if (oge.yontem === 'PUT' && ad && parca[3] === 'not') {
+      const o = liste.find((x) => x.ad === ad);
+      if (o) o.meta = gorselNotuYaz(o.meta, oge.govde.not);
     }
   }
   return veri;
+}
+
+/** Görsel notunu meta'ya işler (boş metin notu siler); sunucudaki depo.gorsel_notu ile aynı kural. */
+function gorselNotuYaz(meta, metin) {
+  const yeni = { ...meta };
+  const temiz = String(metin ?? '').trim().slice(0, 300);
+  if (temiz) yeni.not = temiz;
+  else delete yeni.not;
+  return yeni;
 }
 
 /** PATCH gövdesi: bitti ve/veya yeni zaman (yeni zaman hatırlatmayı yeniden kurar, sunucudaki kuralın aynısı). */
@@ -222,5 +234,8 @@ export function yerelYanit(oge, ham) {
     return detay()?.ogeler[parca[1]]?.find((o) => o.ad === oge.govde.ad) || { ad: oge.govde.ad, meta: {} };
   }
   if (alt.endsWith('/goruldu')) return {};
+  if (oge.yontem === 'PUT' && parca[0] === 'ogeler' && parca[3] === 'not') {
+    return detay()?.ogeler[parca[1]]?.find((o) => o.ad === decodeURIComponent(parca[2]))?.meta || {};
+  }
   return { tamam: true };
 }

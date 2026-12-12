@@ -232,6 +232,23 @@ export const api = {
     ? window.open(api.ogeUrl(id, kat, ad), '_blank', 'noopener')
     : istek('POST', `${o(id, kat, ad)}/ac`, {}, { kuyruksuz: true })),
   goruldu: (id, ad) => istek('POST', `${o(id, 'gorsel', ad)}/goruldu`, {}),
+  /** Görsele kısa açıklama (boş metin notu siler); telefonda bilgisayar kapalıyken kuyruğa girer. */
+  gorselNotu: (id, ad, not) => istek('PUT', `${o(id, 'gorsel', ad)}/not`, { not }, { aciklama: 'Görsel notu' }),
+  /** "Şimdi" kipi: en yakın sınavın sıradaki konusu ({klasor, konu, sinav, gun} ya da {bos}). */
+  simdi: () => istek('GET', '/api/simdi'),
+  /** Not şablonları ([{ad, metin}]); depodaki .sablonlar klasöründen gelir. */
+  sablonlar: async () => (await istek('GET', '/api/sablonlar')).sablonlar,
+  /** PDF okuma durumu ({son, toplam, imler, g}); kuyruksuz: sık yazılır, çevrimdışıyken cihazdaki kopya yeter. */
+  pdfDurum: (id, ad, durum) => istek('PUT', `${o(id, 'pdf', ad)}/durum`, durum, { kuyruksuz: true }),
+  /** Telefona bildirim (Web Push): röleden VAPID açık anahtarı, bu telefonun aboneliği, deneme bildirimi. */
+  pushAnahtar: async () => (await istek('GET', '/api/push/anahtar')).anahtar,
+  pushAbone: (abone) => istek('PUT', '/api/push/abone', abone, { kuyruksuz: true }),
+  pushAboneSil: () => istek('DELETE', '/api/push/abone', {}, { kuyruksuz: true }),
+  pushDene: () => istek('POST', '/api/push/dene', {}, { kuyruksuz: true }),
+  /** Takvim aboneliği adresleri ({yerel, internet}); yalnız bilgisayarda. */
+  abone: () => istek('GET', '/api/abone'),
+  aboneYenile: () => istek('POST', '/api/abone/yenile', {}, { kuyruksuz: true }),
+  sablonlariAc: () => istek('POST', '/api/sablonlar/ac', {}, { kuyruksuz: true }),
 
   // uzak erişim: ilk dördü yalnız bilgisayarda, eslestir yalnız telefonda
   uzakDurum: () => istek('GET', '/api/uzak'),

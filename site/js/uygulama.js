@@ -5,12 +5,14 @@
 //   #/g/<grup>         grup sayfası (ana ekrandaki grup karesi); grubun içindeki klasör ve paneli
 //   #/g/<grup>/k/<id>[/<panel>]  aynı klasör/panel, bir seviye aşağıda (geri grup sayfasına döner)
 //   #/takvim           aylık takvim
+//   #/gelen            gelen kutusu (telefonun Paylaş menüsünden gelen dosyalar)
 // Bütün seviyeler aynı temadadır (tema.js); geçişte perdenin ortasından gri bir bant geçer.
 
 import './iz.js'; // imleç gölgesi ve kart ışığı (yan etkili modül)
 import * as gecis from './gecis.js';
 import { aramaAc } from './arama.js';
 import { anaGorunum } from './gorunumler/ana.js';
+import { gelenGorunum } from './gorunumler/gelen.js';
 import { grupGorunum } from './gorunumler/grup.js';
 import { klasorGorunum } from './gorunumler/klasor.js';
 import { panelGorunum } from './gorunumler/panel.js';
@@ -53,6 +55,7 @@ function rotaCoz(hash) {
     return { seviye: taban + (panel ? 2 : 1), klasor: p[i + 1], panel, grup };
   }
   if (grup) return { seviye: 1, klasor: null, panel: null, grup };
+  if (p[0] === 'gelen') return { seviye: 1, klasor: null, panel: null, gelen: true };
   if (p[0] === 'takvim') return { seviye: 1, klasor: null, panel: null, takvim: true };
   return { seviye: 0, klasor: null, panel: null };
 }
@@ -60,6 +63,7 @@ function rotaCoz(hash) {
 function rotaYaz(r) {
   if (r.seviye === 0) return '#/';
   if (r.takvim) return '#/takvim';
+  if (r.gelen) return '#/gelen';
   const on = r.grup ? `#/g/${r.grup}` : '#';
   if (!r.klasor) return on;
   return `${on}/k/${r.klasor}${r.panel ? `/${r.panel}` : ''}`;
@@ -97,6 +101,7 @@ async function kur(rota) {
   let gorunum;
   if (rota.seviye === 0) gorunum = await anaGorunum(ctx);
   else if (rota.takvim) gorunum = await takvimGorunum(ctx);
+  else if (rota.gelen) gorunum = await gelenGorunum(ctx);
   else if (rota.grup && !rota.klasor) gorunum = await grupGorunum(rota.grup, ctx);
   else if (!rota.panel) gorunum = await klasorGorunum(rota.klasor, ctx);
   else gorunum = await panelGorunum(rota.klasor, rota.panel, ctx);
@@ -223,6 +228,9 @@ function onbellekUyarisi() {
 }
 
 window.addEventListener('dm:onbellek', onbellekUyarisi);
+
+// Paylaş menüsünden gelindi (sw.js dosyaları aldı ve ?gelen ile buraya yönlendirdi): gelen kutusunu aç.
+if (new URLSearchParams(location.search).has('gelen')) history.replaceState(null, '', `${location.pathname}#/gelen`);
 
 if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('sw.js').catch((hata) => console.warn('Hizmet çalışanı kurulamadı', hata));

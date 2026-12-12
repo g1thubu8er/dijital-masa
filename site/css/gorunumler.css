@@ -523,3 +523,57 @@
     padding-bottom: calc(var(--dokunma) + var(--b6));
   }
 }
+
+/* ------------------------------------------------- Şimdi kipi */
+dialog.pencere.simdi {
+  width: min(880px, calc(100vw - 32px));
+  gap: var(--b5);
+  padding: var(--b6);
+}
+
+.simdi-etiket {
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--murekkep) 60%, var(--zemin));
+}
+
+.simdi-cumle {
+  margin: 0;
+  color: var(--murekkep);
+  font-family: var(--yazi-baslik);
+  font-size: clamp(1.625rem, 5vw, 3.25rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.simdi-konu {
+  color: var(--murekkep);
+  font-weight: 700;
+}
+
+.simdi-klasor,
+.simdi-ayrac,
+.simdi-gun {
+  color: color-mix(in srgb, var(--murekkep) 55%, var(--zemin));
+  font-weight: 400;
+}
+
+.simdi-gun {
+  font-size: 0.6em;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.simdi-ipucu {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: color-mix(in srgb, var(--murekkep) 60%, var(--zemin));
+}
+
+.ana-simdi svg {
+  width: 16px;
+  height: 16px;
+}

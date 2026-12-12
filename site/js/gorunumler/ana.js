@@ -3,11 +3,13 @@
 // görünen tek bir kare (çekmece) olarak durur ve tıklanınca kendi sayfasında açılır (grup.js).
 
 import { api } from '../api.js';
+import { gelenSayisi } from '../gelen.js';
 import { gruplaPenceresi, grupAdiPenceresi } from '../gruplar.js';
 import { flip, izgaraYerlestir } from '../izgara.js';
 import {
-  bildir, el, hataBildir, ikon, ikonDugme, klasorPenceresi, onayla,
+  bildir, el, hataBildir, ikon, ikonDugme, klasorPenceresi, onayla, yaziAlanindaMi,
 } from '../ortak.js';
+import { simdiAc } from '../simdi.js';
 import { telefonPenceresi } from '../telefon.js';
 import { temaAl, temaDegistir, temaSinifi } from '../tema.js';
 import { yerelMi } from '../uzak.js';
@@ -37,16 +39,30 @@ export async function anaGorunum(ctx) {
       },
     },
   }, ikon('tema'));
+  // Paylaş menüsünden gelen dosyalar bekliyorsa görünür (gelen.js)
+  const gelenDugme = el('button', {
+    class: 'dugme ana-gelen', type: 'button', hidden: true, title: 'Paylaş menüsünden gelen dosyalar',
+    on: { click: () => ctx.git({ seviye: 1, gelen: true }) },
+  }, ikon('yukle'), 'Gelen kutusu');
+  gelenSayisi().then((n) => {
+    if (!n) return;
+    gelenDugme.append(el('span', { class: 'mono ana-gelen-sayi', text: String(n) }));
+    gelenDugme.hidden = false;
+  });
   const takvimDugme = el('button', {
     class: 'dugme ana-takvim', type: 'button', title: 'Bu ayın takvimi',
     on: { click: () => ctx.git({ seviye: 1, takvim: true }) },
   }, ikon('takvim'), 'Takvim');
+  const simdiDugme = el('button', {
+    class: 'dugme ana-simdi', type: 'button', title: 'Şimdi ne çalışmalı? (Boşluk)',
+    on: { click: () => simdiAc(ctx) },
+  }, ikon('odak'), 'Şimdi');
   const duzenleDugme = el('button', {
     class: 'dugme ana-duzenle', type: 'button', title: 'Klasörleri seçip grupla',
     on: { click: () => secim.ac() },
   }, ikon('kalem'), 'Düzenle');
   const alt = el('footer', { class: 'ana-alt' },
-    el('div', { class: 'ana-alt-normal' }, el('div', { class: 'ana-alt-sol' }, takvimDugme, duzenleDugme), temaDugme));
+    el('div', { class: 'ana-alt-normal' }, el('div', { class: 'ana-alt-sol' }, simdiDugme, takvimDugme, gelenDugme, duzenleDugme), temaDugme));
   const kok = el('section', { class: `gorunum ana ${temaSinifi()}`, 'aria-label': 'Klasörler' },
     el('header', { class: 'ust' },
       el('div', { class: 'marka', text: 'Dijital Masa' }),
@@ -258,6 +274,28 @@ export async function anaGorunum(ctx) {
       .forEach((k) => k.classList.remove('suruklenen', 'hedef-once', 'hedef-sonra'));
   });
 
+  // Boşluk: Şimdi kipi. Yazı alanında, başka bir düğmede ya da açık pencerede çalışmaz (Boşluk orada kendi işini yapar);
+  // yalnız boşta ve klasör kutularının üstündeyken (orada Enter zaten açar) devreye girer.
+  let bosluk = false;
+  const boslukBasti = (olay) => {
+    if (olay.code !== 'Space' || olay.repeat || olay.ctrlKey || olay.metaKey || olay.altKey || olay.shiftKey) return;
+    if (document.querySelector('dialog[open], .isik-kutusu, .acilir-menu, .odak-ekran') || yaziAlanindaMi()) return;
+    const hedef = document.activeElement;
+    if (hedef && hedef !== document.body && !hedef.closest('.kutu')) return;
+    if (kok.classList.contains('duzenleme')) return; // seçim kipinde kutular Boşlukla işaretlenebilir
+    olay.preventDefault();
+    bosluk = true;
+    simdiAc(ctx);
+  };
+  // düğmede Boşluk tuşunun tıklaması bırakılınca çıkar: o tıklamayı da yut
+  const boslukBirakti = (olay) => {
+    if (olay.code !== 'Space' || !bosluk) return;
+    olay.preventDefault();
+    bosluk = false;
+  };
+  document.addEventListener('keydown', boslukBasti);
+  document.addEventListener('keyup', boslukBirakti);
+
   const gozcu = new ResizeObserver(() => boyutla());
   gozcu.observe(alan);
   ciz();
@@ -265,7 +303,7 @@ export async function anaGorunum(ctx) {
   return {
     el: kok,
     rota: { seviye: 0 },
-    kaynak: (rota) => (rota.takvim ? takvimDugme : izgara.querySelector(`.kutu[data-id="${rota.klasor || rota.grup}"]`)),
+    kaynak: (rota) => (rota.gelen ? gelenDugme : rota.takvim ? takvimDugme : izgara.querySelector(`.kutu[data-id="${rota.klasor || rota.grup}"]`)),
     odak: () => {
       if (ctx.sonTakvim) {
         takvimDugme.focus({ preventScroll: true });
@@ -277,6 +315,8 @@ export async function anaGorunum(ctx) {
     },
     eklendi: boyutla,
     yik: () => {
+      document.removeEventListener('keydown', boslukBasti);
+      document.removeEventListener('keyup', boslukBirakti);
       gozcu.disconnect();
       secim.yik();
     },

@@ -433,3 +433,150 @@ html[data-tema="acik"],
 html[data-tema="acik"] body {
   background: var(--beyaz);
 }
+
+/* ------------------------------------------------- takvime aktar (.ics aboneliği) */
+dialog.pencere.abone,
+dialog.pencere.bildirim-ayar {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+
+.bildirim-ayar .dugme[hidden] { display: none; }
+
+.abone-govde {
+  display: grid;
+  gap: var(--b4);
+}
+
+.abone-satir {
+  display: grid;
+  gap: var(--b1);
+}
+
+.abone-satir p,
+.abone-uyari {
+  margin: 0;
+  font-size: var(--t-xs);
+}
+
+.abone-alan {
+  display: flex;
+  gap: var(--b2);
+  margin-top: var(--b1);
+}
+
+.abone-adres {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--t-xs);
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .abone-etiket {
+    display: none; /* dar ekranda yalnız simge: üst çubuk taşmasın */
+  }
+}
+
+/* ------------------------------------------------- gelen kutusu (paylaş menüsünden gelen dosyalar) */
+.ana-gelen[hidden] {
+  display: none;
+}
+
+.ana-gelen-sayi {
+  min-width: 1.5em;
+  padding: 0 var(--b1);
+  border-radius: 999px;
+  background: var(--murekkep);
+  color: var(--zemin);
+  font-size: var(--t-xs);
+  text-align: center;
+}
+
+.gelen-govde {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--b5) var(--b5);
+  overflow-y: auto;
+}
+
+.gelen-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--cizgi);
+}
+
+.gelen-satir {
+  display: flex;
+  align-items: center;
+  gap: var(--b3);
+  padding: var(--b3) 0;
+  border-bottom: 1px solid var(--cizgi);
+}
+
+.gelen-kucuk {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border: 1px solid var(--cizgi);
+  border-radius: var(--r-md);
+}
+
+.gelen-simge {
+  display: grid;
+  place-items: center;
+}
+
+.gelen-bilgi {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.gelen-ad {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--t-sm);
+}
+
+.gelen-arac {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--b3);
+  padding: var(--b3) var(--b5);
+}
+
+.gelen-arac[hidden] {
+  display: none;
+}
+
+.gelen-hedef {
+  display: grid;
+  flex: 1;
+  gap: var(--b1);
+  min-width: 0;
+  font-size: var(--t-xs);
+}
+
+.gelen-klasor {
+  width: 100%;
+}
+
+.gelen-simge {
+  font-size: var(--t-xs);
+}
+
+@media (max-width: 560px) {
+  .gelen-govde {
+    padding-inline: var(--b3);
+  }
+
+  .gelen-arac {
+    padding-inline: var(--b3);
+  }
+}

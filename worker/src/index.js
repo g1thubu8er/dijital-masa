@@ -6,6 +6,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { Role } from './role.js';
 
 const BAGLAN = '/_masa/baglan';
+const PUSH_ANAHTAR = '/_masa/push/anahtar'; // herkese açık: yalnız VAPID açık anahtarı
 
 async function esitMi(a, b) {
   const kodla = (s) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
@@ -20,11 +21,20 @@ export class Masa extends DurableObject {
   }
 
   async fetch(istek) {
-    return new URL(istek.url).pathname === BAGLAN ? this.role.baglan() : this.role.ilet(istek);
+    const yol = new URL(istek.url).pathname;
+    if (yol === PUSH_ANAHTAR) {
+      const { acik } = await this.role.pushAnahtari();
+      return Response.json({ anahtar: acik }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    return yol === BAGLAN ? this.role.baglan() : this.role.ilet(istek);
   }
 
   webSocketMessage(ws, mesaj) {
-    this.role.mesaj(ws, mesaj);
+    return this.role.mesaj(ws, mesaj);
+  }
+
+  alarm() {
+    return this.role.alarm();
   }
 
   webSocketClose(ws, kod, neden) {

@@ -3,12 +3,15 @@
 // Günün rengi o gün çalışılan süreyle griden koyulaşır (siyah-beyaz arası tek ton).
 // Sağdaki sütun seçili günün ayrıntısını gösterir; oradan hatırlatma da eklenir.
 
+import { aboneAc } from '../abone.js';
 import { api } from '../api.js';
+import { bildirimPenceresi } from '../bildirim.js';
 import { bildir, el, hataBildir, ikon, ikonDugme, menuAc } from '../ortak.js';
 import {
   AYLAR, GUNLER, GUNLER_KISA, ayIzgarasi, gunOku, haftaGunu, isoGun, saatSecici,
 } from '../tarihsecici.js';
 import { temaSinifi } from '../tema.js';
+import { uzakMi, yerelMi } from '../uzak.js';
 import { yineleEtiketi } from '../yinele.js';
 
 const TAM_ODAK_DK = 180; // bu kadar çalışılan gün en koyu tonu alır
@@ -37,6 +40,14 @@ export async function takvimGorunum(ctx) {
       el('div', { class: 'baslik-grup' }, el('h1', { text: 'Takvim' }), ayYazi),
       el('div', { class: 'ust-sag' },
         ikonDugme('ara', 'Ara (Ctrl+K)', () => ctx.ara()),
+        yerelMi() && el('button', {
+          class: 'dugme abone-dugme', type: 'button', title: 'Takvim uygulamana abone ol (.ics)', 'aria-label': 'Takvime aktar',
+          on: { click: () => aboneAc() },
+        }, ikon('disari'), el('span', { class: 'abone-etiket', text: 'Takvime aktar' })),
+        uzakMi() && el('button', {
+          class: 'dugme abone-dugme', type: 'button', title: 'Telefona bildirim', 'aria-label': 'Telefona bildirim',
+          on: { click: () => bildirimPenceresi().catch(hataBildir) },
+        }, ikon('zil'), el('span', { class: 'abone-etiket', text: 'Bildirim' })),
         ikonDugme('sol', 'Önceki ay', () => ayaGit(-1)),
         el('button', { class: 'dugme', type: 'button', text: 'Bugün', on: { click: bugune } }),
         ikonDugme('sag', 'Sonraki ay', () => ayaGit(1)))),

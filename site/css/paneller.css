@@ -351,7 +351,7 @@
 
 .pdf-yerlesim {
   display: grid;
-  grid-template-columns: minmax(240px, 320px) 1fr;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
   gap: var(--b4);
   height: 100%;
 }
@@ -407,6 +407,7 @@
 .okuyucu {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
   border: 1px solid var(--cizgi);
 }
@@ -749,7 +750,8 @@
 @media (max-width: 900px) {
   .panel-konular,
   .pdf-yerlesim {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .konu-ozet {
@@ -761,7 +763,7 @@
   }
 
   .pdf-yan {
-    max-height: 30vh;
+    max-height: 20vh;
   }
 
   .kaydedici {
@@ -1091,4 +1093,401 @@
   .hatirlatma > .hatirlatma-metin { grid-area: metin; }
   .hatirlatma > .hatirlatma-meta { grid-area: meta; }
   .hatirlatma > .ikon-dugme { grid-area: sil; }
+}
+
+/* ------------------------------------------------- görsel notu */
+.gorsel-not {
+  margin-top: var(--b2);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: color-mix(in srgb, var(--murekkep) 70%, var(--zemin));
+  overflow-wrap: anywhere;
+}
+
+.isik-not-satir {
+  padding: var(--b2) var(--b4) var(--b3);
+  border-top: 1px solid var(--cizgi);
+}
+
+.isik-not {
+  width: min(100%, 720px);
+  min-height: 44px;
+  margin: 0 auto;
+  display: block;
+  padding: 0 var(--b3);
+  font: inherit;
+  color: var(--murekkep);
+  background: transparent;
+  border: 1px solid var(--cizgi);
+}
+
+.isik-not::placeholder {
+  color: color-mix(in srgb, var(--murekkep) 45%, var(--zemin));
+}
+
+.isik-not:focus-visible {
+  border-color: var(--murekkep);
+  outline: 2px solid var(--murekkep);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------- konu bağlantıları */
+.baglanti-isaret {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--b1);
+  min-height: 36px;
+  padding: 0 var(--b2);
+  background: transparent;
+  border: 0;
+  color: var(--murekkep);
+}
+
+.baglanti-isaret svg {
+  width: 14px;
+  height: 14px;
+}
+
+dialog.pencere.baglanti {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  gap: var(--b4);
+}
+
+.baglanti-konu {
+  margin: calc(var(--b3) * -1) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.baglanti-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--b1);
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: 40dvh;
+}
+
+.baglanti-satir {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--b2);
+  border-bottom: 1px solid var(--cizgi);
+}
+
+.baglanti-ac {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--dokunma);
+  display: flex;
+  align-items: center;
+  gap: var(--b3);
+  padding: 0 var(--b2);
+  background: transparent;
+  border: 0;
+  text-align: left;
+  color: var(--murekkep);
+}
+
+.baglanti-ac:disabled {
+  cursor: not-allowed;
+}
+
+.baglanti-satir.kayip .baglanti-etiket {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+
+.baglanti-rozet {
+  flex: none;
+  min-width: 4.5em;
+  font-size: var(--t-xs);
+  color: color-mix(in srgb, var(--murekkep) 60%, var(--zemin));
+}
+
+.baglanti-etiket {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.baglanti-form {
+  display: grid;
+  grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) 5.5rem auto;
+  gap: var(--b2);
+}
+
+.baglanti-form select.girdi {
+  padding-right: var(--b2);
+}
+
+.baglanti-ipucu {
+  margin: calc(var(--b2) * -1) 0 0;
+  font-size: var(--t-xs);
+}
+
+@media (max-width: 560px) {
+  .baglanti-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .baglanti-form select {
+    grid-column: 1 / -1;
+  }
+
+  .baglanti-form .dugme {
+    grid-column: 2;
+  }
+}
+
+/* dar ekranda konu eylemleri satırın içinde yer tutmaz: adı ezerdi; dokunulunca üstüne biner */
+@media (max-width: 560px) {
+  .konu {
+    position: relative;
+  }
+
+  .konu-eylem {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    padding-left: var(--b4);
+    background: linear-gradient(to right, transparent, var(--zemin) var(--b4));
+    pointer-events: none;
+  }
+
+  .konu:focus-within .konu-eylem {
+    pointer-events: auto;
+  }
+}
+
+/* fareyle dar pencerede: üstüne gelince tıklanabilir; dokunmatikte yalnız odaklanınca (yapışan :hover bağ göstergesini örtmesin) */
+@media (max-width: 560px) and (hover: hover) {
+  .konu:hover .konu-eylem {
+    pointer-events: auto;
+  }
+}
+
+@media (max-width: 560px) and (hover: none) {
+  .konu:hover:not(:focus-within) .konu-eylem {
+    opacity: 0;
+  }
+}
+
+.baglanti-ac:focus-visible {
+  outline-offset: -2px; /* liste kaydırma alanı odak halkasını kırpmasın */
+}
+
+/* ------------------------------------------------- biçimli not görünümü (Markdown + formül) */
+.not-metin[hidden],
+.not-gorunum[hidden] {
+  display: none; /* .not-metin kendi display değerini taşıyor; hidden onu ezemesin */
+}
+
+.not-gorunum {
+  min-height: 3.5rem;
+  padding: var(--b3);
+  cursor: text;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+
+.not-gorunum:focus-visible {
+  outline: 2px solid var(--murekkep);
+  outline-offset: -2px;
+}
+
+.not-gorunum > :first-child {
+  margin-top: 0;
+}
+
+.not-gorunum > :last-child {
+  margin-bottom: 0;
+}
+
+.not-gorunum p,
+.not-gorunum ul,
+.not-gorunum ol,
+.not-gorunum pre,
+.not-gorunum blockquote {
+  margin: 0 0 var(--b3);
+}
+
+.not-gorunum h2,
+.not-gorunum h3,
+.not-gorunum h4,
+.not-gorunum h5 {
+  margin: var(--b4) 0 var(--b2);
+  font-family: var(--yazi-baslik);
+  line-height: 1.2;
+}
+
+.not-gorunum h2 { font-size: 1.35rem; }
+.not-gorunum h3 { font-size: 1.15rem; }
+.not-gorunum h4,
+.not-gorunum h5 { font-size: 1rem; }
+
+.not-gorunum ul,
+.not-gorunum ol {
+  padding-left: var(--b5);
+}
+
+.not-gorunum blockquote {
+  padding-left: var(--b3);
+  border-left: 2px solid var(--cizgi-guclu);
+  color: color-mix(in srgb, var(--murekkep) 70%, var(--zemin));
+}
+
+.not-gorunum code {
+  font-family: var(--yazi-mono);
+  font-size: 0.9em;
+  padding: 0 var(--b1);
+  background: color-mix(in srgb, var(--murekkep) 8%, var(--zemin));
+}
+
+.not-gorunum pre {
+  padding: var(--b3);
+  overflow-x: auto;
+  background: color-mix(in srgb, var(--murekkep) 8%, var(--zemin));
+}
+
+.not-gorunum pre code {
+  padding: 0;
+  background: none;
+}
+
+.not-gorunum a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.not-gorunum hr {
+  border: 0;
+  border-top: 1px solid var(--cizgi-guclu);
+  margin: var(--b4) 0;
+}
+
+.formul-blok {
+  margin: 0 0 var(--b3);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.formul-blok .katex-display {
+  margin: 0;
+}
+
+.formul-ham {
+  font-family: var(--yazi-mono);
+  font-size: 0.9em;
+}
+
+/* ------------------------------------------------- PDF okuyucu (pdf.js; js/pdfokuyucu.js) */
+.okuyucu-alan {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.pdf-okuyucu {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.pdf-arac,
+.pdf-ara {
+  display: flex;
+  align-items: center;
+  gap: var(--b1);
+  padding: var(--b1) var(--b2);
+  border-bottom: 1px solid var(--cizgi);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pdf-arac > *,
+.pdf-ara > * {
+  flex: none;
+}
+
+.pdf-ayrac {
+  width: 1px;
+  height: 22px;
+  margin: 0 var(--b1);
+  background: var(--cizgi);
+}
+
+.pdf-sayfa {
+  width: 4.25rem;
+  text-align: center;
+  padding-inline: var(--b2);
+  appearance: textfield;
+}
+
+.pdf-sayfa::-webkit-outer-spin-button,
+.pdf-sayfa::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.pdf-toplam,
+.pdf-ara-sayac {
+  font-size: var(--t-xs);
+  min-width: 3ch;
+}
+
+.pdf-olcek {
+  min-width: 4.5rem;
+  padding-inline: var(--b2);
+}
+
+.pdf-arac [aria-pressed="true"] svg {
+  fill: currentColor;
+}
+
+.pdf-ara-girdi {
+  width: min(18rem, 60vw);
+}
+
+.pdf-kap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: color-mix(in srgb, var(--murekkep) 8%, var(--zemin));
+}
+
+.pdf-kaydirma {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  outline: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.pdf-kaydirma:focus-visible {
+  outline: 2px solid var(--murekkep);
+  outline-offset: -2px;
+}
+
+.pdf-durum {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  pointer-events: none;
+}
+
+.pdf-durum[hidden],
+.pdf-ara[hidden] {
+  display: none;
 }

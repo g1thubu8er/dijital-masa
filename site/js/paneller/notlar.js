@@ -1,10 +1,24 @@
 // Not panosu: kartlar halinde notlar, yazarken kendiliğinden kaydedilir.
 
 import { api } from '../api.js';
-import { bildir, el, geciktir, hataBildir, ikon, kimlik, tarihYaz } from '../ortak.js';
+import { isaretGoster } from '../isaretci.js';
+import { bildir, el, geciktir, hataBildir, ikon, kimlik, menuAc, tarihYaz } from '../ortak.js';
+import { yerelMi } from '../uzak.js';
 
 function ilkSatirlar(metin, adet) {
   return metin.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, adet);
+}
+
+/**
+ * Şablon metnini yeni not için doldurur: {{tarih}} bugün, {{klasor}} klasör adı, {{imlec}} imlecin duracağı yer.
+ * Dönüş: { metin, imlec } (imlec metindeki konum; {{imlec}} yoksa sonu).
+ */
+export function sablonuDoldur(sablon, klasorAdi, bugun = new Date()) {
+  const tarih = bugun.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const doldur = (parca) => parca.replaceAll('{{tarih}}', tarih).replaceAll('{{klasor}}', klasorAdi);
+  const [once, ...kalan] = sablon.split('{{imlec}}');
+  const bas = doldur(once);
+  return { metin: bas + doldur(kalan.join('')), imlec: bas.length }; // işaret yoksa imleç sonda
 }
 
 export default {
@@ -48,10 +62,31 @@ export default {
       alan.style.height = `${alan.scrollHeight + 2}px`;
     }
 
-    function kartKur(not) {
+    function kartKur(not, yazmayaAcik = false) {
       const zaman = el('span', { class: 'mono soluk', text: tarihYaz(not.guncelleme) });
       const alan = el('textarea', { class: 'not-metin', 'aria-label': 'Not', placeholder: 'Yaz…', spellcheck: true, lang: 'tr' });
       alan.value = not.metin;
+      // Yazarken düz metin; odak notun dışına çıkınca Markdown ve formüller biçimli görünür (isaretci.js).
+      const gorunum = el('div', {
+        class: 'not-gorunum', tabindex: 0, role: 'button', lang: 'tr', 'aria-label': 'Notu düzenle', title: 'Düzenlemek için tıkla',
+      });
+      const duzenle = () => {
+        gorunum.hidden = true;
+        alan.hidden = false;
+        boyutla(alan);
+        alan.focus();
+      };
+      const goster = () => {
+        if (!not.metin.trim()) return; // boş not düzenleme kipinde kalır
+        isaretGoster(gorunum, not.metin);
+        gorunum.hidden = false;
+        alan.hidden = true;
+      };
+      gorunum.addEventListener('click', (olay) => { if (!olay.target.closest('a')) duzenle(); });
+      gorunum.addEventListener('keydown', (olay) => {
+        if (olay.target === gorunum && (olay.key === 'Enter' || olay.key === ' ')) { olay.preventDefault(); duzenle(); }
+      });
+      alan.addEventListener('blur', goster);
       alan.addEventListener('input', () => {
         not.metin = alan.value;
         not.guncelleme = new Date().toISOString();
@@ -61,28 +96,45 @@ export default {
         kaydet();
       });
       const kart = el('article', { class: 'not', dataset: { id: not.id } },
-        alan,
+        alan, gorunum,
         el('footer', {}, zaman,
           el('button', { class: 'ikon-dugme', type: 'button', 'aria-label': 'Notu sil', title: 'Sil', on: { click: () => sil(not) } }, ikon('sil'))));
-      requestAnimationFrame(() => boyutla(alan));
+      gorunum.hidden = true;
+      if (not.metin.trim() && !yazmayaAcik) goster(); // panel açılırken var olan notlar biçimli gelir; yeni not yazmaya açık
+      else requestAnimationFrame(() => boyutla(alan));
       return kart;
     }
 
     function ciz() {
-      pano.replaceChildren(...k.notlar.map(kartKur));
+      pano.replaceChildren(...k.notlar.map((n) => kartKur(n)));
       bos.hidden = k.notlar.length > 0;
     }
 
-    function yeni() {
+    function yeni(dolu = { metin: '', imlec: 0 }) {
       const an = new Date().toISOString();
-      const not = { id: kimlik(), metin: '', olusturma: an, guncelleme: an };
+      const not = { id: kimlik(), metin: dolu.metin, olusturma: an, guncelleme: an };
       k.notlar.unshift(not);
-      const kart = kartKur(not);
+      const kart = kartKur(not, true);
       pano.prepend(kart);
       bos.hidden = true;
       kart.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' });
-      kart.querySelector('textarea').focus();
+      const alan = kart.querySelector('textarea');
+      alan.focus();
+      alan.setSelectionRange(dolu.imlec, dolu.imlec);
       kaydet();
+    }
+
+    /** "Not" yanındaki seçici: boş not ya da depodaki şablonlardan biri. */
+    async function sablonMenusu() {
+      let sablonlar = [];
+      try {
+        sablonlar = await api.sablonlar();
+      } catch { /* bilgisayara ulaşılamıyor ve kopya yok: yalnız boş not */ }
+      menuAc(sablonDugme, [
+        { ad: 'Boş not', fn: () => yeni() },
+        ...sablonlar.map((s) => ({ ad: s.ad, fn: () => yeni(sablonuDoldur(s.metin, k.ad)) })),
+        ...(yerelMi() ? [{ ad: 'Şablonları düzenle…', fn: () => api.sablonlariAc().catch(hataBildir) }] : []),
+      ]);
     }
 
     function sil(not) {
@@ -94,15 +146,20 @@ export default {
       bildir('Not silindi', { eylem: { ad: 'Geri al', fn: () => { k.notlar.splice(sira, 0, not); ciz(); kaydet(); } } });
     }
 
+    const sablonDugme = el('button', {
+      class: 'ikon-dugme', type: 'button', 'aria-label': 'Şablondan not', 'aria-haspopup': 'menu', title: 'Şablondan not',
+      on: { click: sablonMenusu },
+    }, ikon('asagi'));
     ctx.ustSag.append(durum,
-      el('button', { class: 'dugme dugme-birincil', type: 'button', on: { click: yeni } }, ikon('arti'), 'Not'));
+      el('button', { class: 'dugme dugme-birincil', type: 'button', on: { click: () => yeni() } }, ikon('arti'), 'Not'),
+      sablonDugme);
     govde.append(bos, pano);
     ciz();
 
     const sayfaGizlendi = () => kaydet.hemen();
     window.addEventListener('pagehide', sayfaGizlendi);
     return {
-      odak: () => (pano.querySelector('textarea') || ctx.ustSag.querySelector('.dugme-birincil'))?.focus({ preventScroll: true }),
+      odak: () => (pano.querySelector('textarea:not([hidden])') || ctx.ustSag.querySelector('.dugme-birincil'))?.focus({ preventScroll: true }),
       yik: () => {
         window.removeEventListener('pagehide', sayfaGizlendi);
         // boş notları bırakma

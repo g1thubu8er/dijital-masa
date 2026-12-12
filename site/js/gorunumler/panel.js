@@ -31,6 +31,7 @@ export async function panelGorunum(klasorId, panelAdi, ctx) {
     ustSag,
     yenile: async () => Object.assign(klasor, await api.detay(klasorId)),
     git: ctx.git,
+    hedefAyarla: (h) => { ctx.aramaHedefi = h; }, // baglanti.js: açılacak panelde öne çıkacak öge
   });
   ustSag.prepend(ikonDugme('ara', 'Ara (Ctrl+K)', () => ctx.ara()));
 

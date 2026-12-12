@@ -82,7 +82,7 @@ export function kayitlariKur(ham) {
       : o.t === 'hatirlatma' ? (o.d === 'bitti' ? 'yapıldı' : tarihYaz(o.z)) : '';
     ekle({
       t: o.t, k: o.k, g: grupAdi ? k.grup : null, i: o.i, ad: o.t === 'konu' || o.t === 'not' || o.t === 'hatirlatma' ? null : o.m,
-      m: o.m, baglam: [yer, ek].filter(Boolean).join(' · '), cBaglam: yer,
+      m: o.n ? `${o.m} · ${o.n}` : o.m, baglam: [yer, ek].filter(Boolean).join(' · '), cBaglam: yer,
     });
   }
   return kayitlar;

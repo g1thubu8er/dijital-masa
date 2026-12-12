@@ -3,7 +3,7 @@
 // her girişte o görseli gösterir. Böylece pano, eski görselleri yeniden karşına getirir.
 
 import { api } from '../api.js';
-import { el, govde as adGovde, hataBildir, ikon, ikonDugme, onayla, yaziAlanindaMi } from '../ortak.js';
+import { el, geciktir, govde as adGovde, hataBildir, ikon, ikonDugme, onayla, yaziAlanindaMi } from '../ortak.js';
 import { KABUL, birakmaAlani, dosyaSec, dosyalariYukle } from '../yukleyici.js';
 import { dokunmatikMi, fotografCek } from '../yakala.js';
 
@@ -46,7 +46,8 @@ export default {
         el('button', {
           type: 'button', 'aria-label': `${o.ad} görselini aç`,
           on: { click: () => isikKutusu(i) },
-        }, el('img', { src: api.ogeUrl(k.id, 'gorsel', o.ad), alt: adGovde(o.ad), loading: 'lazy', decoding: 'async' })))));
+        }, el('img', { src: api.ogeUrl(k.id, 'gorsel', o.ad), alt: o.meta?.not || adGovde(o.ad), loading: 'lazy', decoding: 'async' })),
+        o.meta?.not && el('figcaption', { class: 'gorsel-not', text: o.meta.not }))));
     }
 
     async function goruldu(oge) {
@@ -62,8 +63,30 @@ export default {
       const ad = el('span', { class: 'mono' });
       const sayac = el('span', { class: 'mono soluk' });
       const onceki = document.activeElement;
+      // tek satır açıklama ("tahta, 3. hafta, Laplace"): yazarken kaydedilir, görsel değişirken/kapanırken hemen
+      const notAlani = el('input', {
+        class: 'isik-not', type: 'text', maxlength: 300, autocomplete: 'off', spellcheck: true, lang: 'tr',
+        placeholder: 'Bu görsele kısa bir not yaz…', 'aria-label': 'Görsel notu',
+      });
+      let notHedefi = null; // notu yazılan görsel (yazarken sıra değişirse yanlış görsele gitmesin)
+      let notDegisti = false;
+      const notuKaydet = geciktir(async () => {
+        const oge = notHedefi;
+        const metin = notAlani.value.trim();
+        if (!oge || (oge.meta?.not || '') === metin) return;
+        oge.meta = { ...oge.meta };
+        if (metin) oge.meta.not = metin; else delete oge.meta.not;
+        notDegisti = true;
+        try {
+          await api.gorselNotu(k.id, oge.ad, metin);
+        } catch (h) {
+          hataBildir(h);
+        }
+      }, 700);
+      notAlani.addEventListener('input', () => { notHedefi = k.ogeler.gorsel[sira]; notuKaydet(); });
       const kutu = el('div', { class: 'isik-kutusu zemin-siyah', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Görsel' },
         el('div', { class: 'isik-sahne', on: { click: (o) => { if (o.target === o.currentTarget) kapat(); } } }, resim),
+        el('div', { class: 'isik-not-satir' }, notAlani),
         el('div', { class: 'isik-alt' },
           ikonDugme('sol', 'Önceki görsel', () => git(-1)),
           ikonDugme('sag', 'Sonraki görsel', () => git(1)),
@@ -79,22 +102,27 @@ export default {
         resim.src = api.ogeUrl(k.id, 'gorsel', oge.ad);
         resim.alt = adGovde(oge.ad);
         ad.textContent = oge.ad;
+        notAlani.value = oge.meta?.not || '';
         sayac.textContent = `${sira + 1}/${k.ogeler.gorsel.length}`;
         resim.animate([{ opacity: 0, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.7,.2,1)' });
         goruldu(oge);
       }
       function git(adim) {
+        notuKaydet.hemen();
         const n = k.ogeler.gorsel.length;
         sira = (sira + adim + n) % n;
         goster();
       }
       function tus(olay) {
+        if (olay.target === notAlani && olay.key !== 'Escape') return; // not yazarken oklar imleci taşır
         if (olay.key === 'Escape') { olay.stopPropagation(); olay.preventDefault(); kapat(); }
         if (olay.key === 'ArrowLeft') git(-1);
         if (olay.key === 'ArrowRight') git(1);
       }
       function kapat() {
+        notuKaydet.hemen();
         document.removeEventListener('keydown', tus, true);
+        if (notDegisti) ciz(); // alt yazılar tazelensin
         kutu.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180 }).finished.then(() => kutu.remove());
         isik = null;
         onceki?.focus?.({ preventScroll: true });

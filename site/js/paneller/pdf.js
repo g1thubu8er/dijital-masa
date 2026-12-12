@@ -1,6 +1,7 @@
 // PDF'ler: solda liste, sağda okuyucu. Bırak ya da Yükle ile eklenir.
 
 import { api } from '../api.js';
+import { pdfOkuyucu } from '../pdfokuyucu.js';
 import { temaSinifi } from '../tema.js';
 import { boyutYaz, el, govde as adGovde, hataBildir, ikon, ikonDugme, onayla, tarihYaz } from '../ortak.js';
 import { KABUL, birakmaAlani, dosyaSec, dosyalariYukle } from '../yukleyici.js';
@@ -31,14 +32,50 @@ export default {
     const liste = el('ul', { class: 'dosya-listesi', 'aria-label': 'PDF listesi' });
     const okuyucuBaslik = el('span', { class: 'okuyucu-ad' });
     const okuyucuEylem = el('span', { class: 'okuyucu-eylem' });
-    const cerceve = el('iframe', { class: 'okuyucu-cerceve', title: 'PDF okuyucu' });
+    let acik = null; // açık okuyucu (pdfokuyucu.js): kaldığı sayfa, yer imi ve arama onda
+    const okuyucuAlani = el('div', { class: 'okuyucu-alan' });
     const okuyucu = el('section', { class: `okuyucu ${temaSinifi()}` },
-      el('header', { class: 'okuyucu-ust' }, okuyucuBaslik, okuyucuEylem), cerceve);
+      el('header', { class: 'okuyucu-ust' }, okuyucuBaslik, okuyucuEylem), okuyucuAlani);
     const bos = el('div', { class: 'bos buyuk-birakma' },
       ikon('yukle'),
       el('strong', { text: 'PDF yok' }),
       el('span', { text: 'Dosyaları bu alana bırak ya da Yükle’ye bas.' }));
     const yerlesim = el('div', { class: 'pdf-yerlesim' }, el('aside', { class: 'pdf-yan' }, liste), okuyucu);
+
+    const yerelAnahtar = (ad) => `tezgah:pdfdurum:${k.id}:${ad}`;
+
+    /** Okuma durumu: sunucudaki (telefon/bilgisayar ortak) ile bu cihazdaki kopyadan yazılma saati yeni olan. */
+    function durumOku(o) {
+      let yerel = null;
+      try {
+        yerel = JSON.parse(localStorage.getItem(yerelAnahtar(o.ad)) || 'null');
+      } catch { /* bozuk kayıt yok sayılır */ }
+      const sunucu = o.meta?.durum || null;
+      return (yerel?.g || 0) > (sunucu?.g || 0) ? yerel : sunucu;
+    }
+
+    const ilerleme = (o) => {
+      const d = durumOku(o);
+      return d?.toplam ? `s. ${d.son || 1} / ${d.toplam} · ` : '';
+    };
+
+    function satirYenile(o) {
+      const alt = liste.querySelector(`[data-ad="${CSS.escape(o.ad)}"] .satir-alt`);
+      if (alt) alt.textContent = `${ilerleme(o)}${boyutYaz(o.boyut)} · ${tarihYaz(o.degisme)}`;
+    }
+
+    function durumKaydet(ad, durum) {
+      try {
+        localStorage.setItem(yerelAnahtar(ad), JSON.stringify(durum));
+      } catch { /* depolama dolu: yalnız sunucudaki kalır */ }
+      const o = k.ogeler.pdf.find((x) => x.ad === ad);
+      if (o) {
+        o.meta = { ...o.meta, durum };
+        satirYenile(o);
+      }
+      // çevrimdışıyken kopya bu cihazda kalır; sonraki açılışta daha yeniyse yeniden gönderilir
+      api.pdfDurum(k.id, ad, durum).catch(() => {});
+    }
 
     function ac(ad, sayfa = null) {
       secili = ad;
@@ -49,14 +86,14 @@ export default {
       okuyucuEylem.replaceChildren(
         ikonDugme('disari', 'Varsayılan PDF uygulamasında aç', () => api.ogeAc(k.id, 'pdf', ad).catch(hataBildir)),
         ikonDugme('sil', 'PDF’i sil', () => sil(ad)));
-      const adres = `${api.ogeUrl(k.id, 'pdf', ad)}#${sayfa ? `page=${sayfa}&` : ''}view=FitH&navpanes=0`;
-      if (sayfa && cerceve.getAttribute('src')) {
-        // yalnız "#..." kısmı değişen adres belge yeniden yüklemez: sayfa atlaması için boşaltıp yeniden yükle
-        cerceve.src = 'about:blank';
-        requestAnimationFrame(() => { cerceve.src = adres; });
-      } else {
-        cerceve.src = adres;
-      }
+      acik?.yik(); // önceki PDF'in son sayfasını kaydeder
+      const o = k.ogeler.pdf.find((x) => x.ad === ad);
+      const durum = o ? durumOku(o) : null;
+      if (durum && o && durum !== o.meta?.durum) api.pdfDurum(k.id, ad, durum).catch(() => {});
+      acik = pdfOkuyucu({
+        url: api.ogeUrl(k.id, 'pdf', ad), durum, baslangic: sayfa, kaydet: (d) => durumKaydet(ad, d),
+      });
+      okuyucuAlani.replaceChildren(acik.kok);
     }
 
     function ciz() {
@@ -69,9 +106,11 @@ export default {
           on: { click: () => ac(o.ad) },
         },
         el('span', { class: 'satir-ad', text: adGovde(o.ad) }),
-        el('span', { class: 'mono soluk', text: `${boyutYaz(o.boyut)} · ${tarihYaz(o.degisme)}` })))));
+        el('span', { class: 'mono soluk satir-alt', text: `${ilerleme(o)}${boyutYaz(o.boyut)} · ${tarihYaz(o.degisme)}` })))));
       if (!ogeler.length) {
-        cerceve.removeAttribute('src');
+        acik?.yik();
+        acik = null;
+        okuyucuAlani.replaceChildren();
         return;
       }
       ac(ogeler.some((o) => o.ad === secili) ? secili : ogeler[0].ad);
@@ -90,6 +129,7 @@ export default {
       if (!evet) return;
       try {
         await api.ogeSil(k.id, 'pdf', ad);
+        localStorage.removeItem(yerelAnahtar(ad));
         await ctx.yenile();
         ciz();
       } catch (h) {
@@ -107,7 +147,10 @@ export default {
       odak: () => liste.querySelector('[aria-current] button, [aria-current]')?.focus({ preventScroll: true }),
       /** Aramadan gelindi (panel.js): aranan PDF'i, sonuç sayfasında aç. */
       hedef: (h) => { if (h.ad && k.ogeler.pdf.some((o) => o.ad === h.ad)) ac(h.ad, h.sayfa); },
-      yik: kaldir,
+      yik: () => {
+        acik?.yik();
+        kaldir();
+      },
     };
   },
 };

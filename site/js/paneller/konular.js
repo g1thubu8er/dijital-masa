@@ -2,6 +2,7 @@
 
 import { api } from '../api.js';
 import { bildir, el, geciktir, hataBildir, ikon, kimlik, yaziAlanindaMi } from '../ortak.js';
+import { baglantiPenceresi } from '../baglanti.js';
 import { odakAc } from '../odak.js';
 import {
   TEKRAR_ARALIK, durum, durumAyarla, ilerleme, sayim, sonrakiDurum, tekrarBekliyor, tekrarEt,
@@ -91,6 +92,12 @@ export default {
       }, ikon('tik'));
       const bekliyor = tekrarBekliyor(konu);
       const bilgi = el('span', { class: 'konu-bilgi mono' },
+        konu.baglar?.length
+          ? el('button', {
+            class: 'baglanti-isaret', type: 'button', title: 'Bağlı ögeleri aç',
+            'aria-label': `${konu.ad}: ${konu.baglar.length} bağlantı`, on: { click: () => baglantilar(konu) },
+          }, ikon('ata'), String(konu.baglar.length))
+          : null,
         konu.odak_dk ? el('span', { class: 'soluk', text: `${konu.odak_dk} dk` }) : null,
         bekliyor
           ? el('button', {
@@ -107,6 +114,7 @@ export default {
           d !== 'bitti'
             ? el('button', { class: 'ikon-dugme', type: 'button', 'aria-label': `${konu.ad} üzerine odaklan`, title: 'Odaklan', on: { click: () => odaklan(konu) } }, ikon('odak'))
             : null,
+          el('button', { class: 'ikon-dugme', type: 'button', 'aria-label': `${konu.ad} bağlantıları`, title: 'Bağlantılar', on: { click: () => baglantilar(konu) } }, ikon('ata')),
           el('button', { class: 'ikon-dugme', type: 'button', 'aria-label': `${konu.ad} adını düzenle`, title: 'Düzenle', on: { click: () => duzenle(konu, ad) } }, ikon('kalem')),
           el('button', { class: 'ikon-dugme', type: 'button', 'aria-label': `${konu.ad} sil`, title: 'Sil', on: { click: () => sil(konu) } }, ikon('sil'))));
       ad.addEventListener('dblclick', () => duzenle(konu, ad));
@@ -158,6 +166,10 @@ export default {
       bildir(kalan ? `Sonraki tekrar ${TEKRAR_ARALIK[konu.tekrar]} gün sonra` : `“${konu.ad}” tekrarları tamamlandı`, {
         eylem: { ad: 'Geri al', fn: () => { Object.assign(konu, onceki); listeCiz(); kaydet(); } },
       });
+    }
+
+    function baglantilar(konu) {
+      baglantiPenceresi({ klasor: k, konu, ctx, degisti: () => { satiriYenile(konu); kaydet(); } });
     }
 
     function odaklan(konu) {

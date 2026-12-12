@@ -12,6 +12,8 @@
 //   metin  pc → röle   {"t":"y","id":N,"s":200,"h":{...}}
 //   ikili  iki yönde   [id: 4 bayt BE][son: 1 bayt][parça]  — gövde parçaları, son=1 ile biter
 
+import { pushGonder, vapidAnahtariUret } from './webpush.js';
+
 export const PROTOKOL = 1;
 const PARCA = 256 * 1024;
 const YANIT_SURESI_MS = 30_000;
@@ -21,6 +23,13 @@ const YANIT_SURESI_MS = 30_000;
 export const CANLILIK_ISTEK = 'masa-ping';
 export const CANLILIK_YANIT = 'masa-pong';
 export const CANLILIK_SURESI_MS = 60_000;
+// Telefona bildirim (Web Push): bilgisayar programı (abonelikler + zamanlı olaylar) bir kez yollar, röle saklar ve
+// bilgisayar kapalıyken bile vakti gelince gönderir. Bu, rölenin sakladığı tek veridir (hatırlatma metni ve vakti).
+export const PUSH_AZAMI_ABONE = 20;
+export const PUSH_AZAMI_OLAY = 400;
+export const PUSH_GECIKME_MS = 15 * 60_000; // bundan fazla geçmiş olay atlanır (röle uzun süre ulaşılamamıştır)
+const PUSH_ALT_ISTEK = 40; // Workers Free: bir çağrıda en çok 50 alt istek
+const PUSH_ATES_KAYDI = 300; // gönderilmiş olay kimlikleri: bilgisayar programı yeniden yollayınca aynı bildirim ikinci kez gitmesin
 const ILETILEN_ISTEK = new Set([
   'accept', 'authorization', 'content-type', 'content-length', 'origin', 'range', 'if-range',
   'x-tezgah', 'x-dosya-adi', 'x-sure', 'x-islem',
@@ -83,6 +92,7 @@ export class Role {
     this.env = env;
     this.bekleyen = new Map(); // id -> {coz, reddet, zaman, yazici}
     this.sayac = 0;
+    this.pushGonder = pushGonder; // testte sahtesi verilir
     if (typeof WebSocketRequestResponsePair !== 'undefined' && typeof ctx.setWebSocketAutoResponse === 'function') {
       ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(CANLILIK_ISTEK, CANLILIK_YANIT));
     }
@@ -153,6 +163,7 @@ export class Role {
     if (typeof veri === 'string') {
       let m;
       try { m = JSON.parse(veri); } catch { return; }
+      if (m && m.t === 'pp') return this.pushProgrami(m).catch(() => {});
       const b = m && m.t === 'y' ? this.bekleyen.get(m.id) : null;
       if (!b || b.yazici) return;
       clearTimeout(b.zaman);
@@ -182,6 +193,82 @@ export class Role {
       b.yazici.close().catch(() => {});
       this.bekleyen.delete(id);
     }
+  }
+
+  // ------------------------------------------------------------ telefona bildirim (Web Push)
+  /** VAPID açık anahtarı; ilk istekte üretilir. Bilgisayar bunu alıp telefona verir (telefon abone olurken kullanır). */
+  async pushAnahtari() {
+    let vapid = await this.ctx.storage.get('vapid');
+    if (!vapid) {
+      vapid = await vapidAnahtariUret();
+      await this.ctx.storage.put('vapid', vapid);
+    }
+    return vapid;
+  }
+
+  /**
+   * Bilgisayardan gelen program: {t:'pp', a:[{u,p,a,c}], o:[{id,z,b,g}]}. Eskisinin yerine geçer.
+   * a: abonelikler (u adres, p ve a anahtarlar, c cihaz), o: olaylar (id, z vakit ms UTC, b başlık, g metin).
+   */
+  async pushProgrami(m) {
+    const abonelikler = (Array.isArray(m.a) ? m.a : []).slice(0, PUSH_AZAMI_ABONE).filter((x) => x
+      && typeof x.u === 'string' && /^https:\/\/[^\s]{1,600}$/.test(x.u) && typeof x.p === 'string' && typeof x.a === 'string')
+      .map((x) => ({ u: x.u, p: x.p, a: x.a, c: String(x.c || '').slice(0, 16) }));
+    const olaylar = (Array.isArray(m.o) ? m.o : []).slice(0, PUSH_AZAMI_OLAY).filter((x) => x
+      && typeof x.id === 'string' && x.id.length <= 64 && Number.isFinite(x.z))
+      .map((x) => ({ id: x.id, z: Math.floor(x.z), b: String(x.b ?? '').slice(0, 100), g: String(x.g ?? '').slice(0, 300) }))
+      .sort((a, b) => a.z - b.z);
+    await this.ctx.storage.put({ abonelikler, olaylar });
+    await this.alarmKur();
+  }
+
+  /** Sıradaki olayın vaktine alarm kurar; olay yoksa alarmı kaldırır. */
+  async alarmKur() {
+    const olaylar = (await this.ctx.storage.get('olaylar')) || [];
+    if (!olaylar.length) {
+      await this.ctx.storage.deleteAlarm();
+      return;
+    }
+    await this.ctx.storage.setAlarm(Math.max(olaylar[0].z, Date.now() + 1000));
+  }
+
+  /** Durable Object alarmı: vakti gelen olayları bütün aboneliklere gönderir, düşmüş abonelikleri ayıklar. */
+  async alarm() {
+    const simdi = Date.now();
+    const depo = await this.ctx.storage.get(['olaylar', 'abonelikler', 'ates', 'vapid']);
+    const olaylar = depo.get('olaylar') || [];
+    const ates = depo.get('ates') || [];
+    let abonelikler = depo.get('abonelikler') || [];
+    const vapid = depo.get('vapid');
+    // her olay her aboneliğe bir alt istektir; fazlası bir sonraki alarma kalır
+    const vadesi = olaylar.filter((o) => o.z <= simdi).slice(0, Math.max(1, Math.floor(PUSH_ALT_ISTEK / Math.max(1, (depo.get('abonelikler') || []).length))));
+    const sub = String(this.env.KOKENLER || '').split(',')[0].trim() || undefined;
+    const dusen = [];
+    if (vapid) {
+      for (const o of vadesi) {
+        if (ates.includes(o.id) || simdi - o.z > PUSH_GECIKME_MS) continue;
+        const yuk = { id: o.id, b: o.b, g: o.g };
+        const sonuclar = await Promise.all(abonelikler.map(async (a) => {
+          const abone = { endpoint: a.u, p256dh: a.p, auth: a.a };
+          for (let deneme = 0; deneme < 2; deneme += 1) {
+            try {
+              const durum = await this.pushGonder(abone, yuk, vapid, { sub, simdi });
+              if (durum !== 429 && durum < 500) return durum;
+            } catch { /* ağ hatası: bir kez daha dene */ }
+          }
+          return 0;
+        }));
+        abonelikler.forEach((a, i) => { if (sonuclar[i] === 404 || sonuclar[i] === 410) dusen.push(a.u); });
+        ates.push(o.id);
+      }
+    }
+    if (dusen.length) abonelikler = abonelikler.filter((a) => !dusen.includes(a.u));
+    await this.ctx.storage.put({
+      olaylar: olaylar.filter((o) => !vadesi.includes(o)), abonelikler, ates: ates.slice(-PUSH_ATES_KAYDI),
+    });
+    await this.alarmKur();
+    const pc = dusen.length ? this.pc() : null;
+    for (const u of dusen) { try { pc?.send(JSON.stringify({ t: 'pd', e: u })); } catch { /* bilgisayar kopmuş */ } }
   }
 
   kapat(id) {
