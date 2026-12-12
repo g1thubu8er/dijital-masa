@@ -1,0 +1,56 @@
+/* İkon hareketi: ikonlar svg[data-ikon] kancasıyla tek yerden canlandırılır (ortak.js `ikon()`).
+   Üzerine gelme hareketleri yalnız fare/ince işaretçide çalışır; dokunmada düğmenin basma
+   geri bildirimi (yumusak.css) yeter, takılı kalan hover olmaz. Tümü hareket tokenlarıyla. */
+
+svg[data-ikon] {
+  transform-origin: center;
+  transition: transform var(--sure-orta) var(--egri-cikis);
+}
+
+@keyframes ikon-salin {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(14deg); }
+  55% { transform: rotate(-10deg); }
+  80% { transform: rotate(5deg); }
+}
+
+@keyframes ikon-ciz {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.ikon-dugme, .dugme, .geri, .tekrar-dugme):is(:hover, :focus-visible) {
+    & svg[data-ikon="arti"],
+    & svg[data-ikon="kapat"] { transform: rotate(90deg); }
+    & svg[data-ikon="tekrar"],
+    & svg[data-ikon="tema"] { transform: rotate(180deg); }
+    & svg[data-ikon="geri"],
+    & svg[data-ikon="sol"] { transform: translateX(-2px); }
+    & svg[data-ikon="sag"] { transform: translateX(2px); }
+    & svg[data-ikon="disari"] { transform: translate(2px, -2px); }
+    & svg[data-ikon="indir"] { transform: translateY(2px); }
+    & svg[data-ikon="yukle"] { transform: translateY(-2px); }
+    & svg[data-ikon="ara"] { transform: scale(1.1); }
+    & svg[data-ikon="kalem"] { transform: rotate(-10deg); }
+    & svg[data-ikon="zil"] { transform-origin: 50% 12%; animation: ikon-salin 600ms var(--egri-cikis); }
+  }
+}
+
+/* Seçim halkasındaki tik, seçilirken çizilir (kart seçili sınıfını alınca bir kez). */
+.kutu.secili .kutu-secim svg path {
+  stroke-dasharray: 24;
+  animation: ikon-ciz var(--sure-orta) var(--egri-cikis) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  svg[data-ikon] {
+    transform: none !important;
+    animation: none !important;
+  }
+
+  .kutu.secili .kutu-secim svg path {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}
