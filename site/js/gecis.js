@@ -16,13 +16,23 @@ const CIKIS = 'cubic-bezier(.22,1,.36,1)';
 const GIRIS = 'cubic-bezier(.4,0,.2,1)';
 // Telefonda tek, sıkı bir eğri: hızlı kalkış, uzun ve sakin varış (dokunuşa hemen yanıt verir).
 const SIKI = 'cubic-bezier(.32,.72,0,1)';
+// Telefonda yakınlaşma eğrisi: yumuşak kalkış, uzun ve pürüzsüz iniş (SIKI'dan daha sakin).
+const YUMUSAK = 'cubic-bezier(.45,0,.15,1)';
 
 /** Geçiş ölçüleri. Telefonda süreler kısalır; eski görünüm ekranı kaplayacak kadar (4-5 kat)
  *  büyütülmez, hafif bir derinlik yeter: büyük katmanı ölçeklemek telefonun GPU'sunu yorar. */
 function profil() {
   return kisaHareket()
-    ? { sure: 420, varis: 200, kapanis: 150, solma: 160, belirme: 280, olcekSiniri: 1.35, egri: SIKI, cikis: SIKI }
-    : { sure: SURE, varis: VARIS, kapanis: 320, solma: 240, belirme: 520, olcekSiniri: Infinity, egri: EGRI, cikis: CIKIS };
+    ? { sure: 560, varis: 300, kapanis: 220, solma: 220, belirme: 360, olcekSiniri: 1.35, egri: YUMUSAK, cikis: CIKIS, duzPerde: true }
+    : { sure: SURE, varis: VARIS, kapanis: 320, solma: 240, belirme: 520, olcekSiniri: Infinity, egri: EGRI, cikis: CIKIS, duzPerde: false };
+}
+
+/** Perdenin canlandırılan kareleri. Telefonda gri halka (her karede tüm ekranı yeniden boyayan
+ *  gradyan) yok: perde derin seviyenin düz rengidir, yalnız kırpma büyür; kareler kaçmaz. */
+function perdeKareleri(p, bas, son) {
+  if (!p.duzPerde) return [bas, son];
+  const duz = (k) => Object.fromEntries(Object.entries(k).filter(([ad]) => ad !== '--c'));
+  return [{ ...duz(bas), '--c': '150%' }, { ...duz(son), '--c': '150%' }];
 }
 
 /** Perde, kutunun yuvarlak köşeleriyle doğar ve ekranı kaplarken köşeleri düzleşir. */
@@ -97,13 +107,14 @@ export async function iceri({ sahne, eski, yeniHazir, kaynak, dis, ic }) {
   const yaricap = koseYaricapi(kaynak);
   const k = Math.min(olcek(r), p.olcekSiniri);
   const perde = perdeKur({ dis, ic, r });
+  if (p.duzPerde) perde.style.setProperty('--c', '150%');
   eski.el.style.transformOrigin = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`;
   const ayar = { duration: p.sure, easing: p.egri, fill: 'forwards' };
   const kamera = eski.el.animate(
     [{ transform: 'scale(1)', opacity: 1 }, { transform: `scale(${k})`, opacity: 0 }],
     ayar,
   );
-  const acilis = perde.animate([{ clipPath: kirp(r, yaricap), '--c': '0%' }, { clipPath: TAM, '--c': '150%' }], ayar);
+  const acilis = perde.animate(perdeKareleri(p, { clipPath: kirp(r, yaricap), '--c': '0%' }, { clipPath: TAM, '--c': '150%' }), ayar);
   let yeni;
   try {
     [yeni] = await Promise.all([yeniHazir, kamera.finished, acilis.finished]);
@@ -169,7 +180,7 @@ export async function disari({ sahne, eski, yeniHazir, hedefBul, dis, ic }) {
     ayar,
   );
   const kucul = perde.animate(
-    [{ clipPath: TAM, '--c': '150%', opacity: 1 }, { clipPath: kirp(r, yaricap), '--c': '0%', opacity: 1 }],
+    perdeKareleri(p, { clipPath: TAM, '--c': '150%', opacity: 1 }, { clipPath: kirp(r, yaricap), '--c': '0%', opacity: 1 }),
     ayar,
   );
   await Promise.all([kamera.finished, kucul.finished]);

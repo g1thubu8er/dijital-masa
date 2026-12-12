@@ -11,6 +11,17 @@
   padding: var(--b3) var(--b5) var(--b4);
 }
 
+.ana-alt-sol {
+  display: flex;
+  align-items: center;
+  gap: var(--b2);
+}
+
+.ana-grup svg {
+  width: 16px;
+  height: 16px;
+}
+
 .ana-takvim svg {
   width: 18px;
   height: 18px;

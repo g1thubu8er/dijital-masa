@@ -172,7 +172,7 @@ window.addEventListener('dm:esitlendi', (olay) => {
 /** Yazma işleminden sonra etkilenen okumaların kopyasını arka planda yeniler (çevrimdışı açılış güncel olsun). */
 function onbellegiTazele(yol) {
   // yalnız klasör verisi: eşleştirme gibi uçlardan sonra anahtarsız okuma yapılmasın
-  if (!onbellekVar() || !(yol.startsWith('/api/klasorler') || yol === '/api/sira')) return;
+  if (!onbellekVar() || !(yol.startsWith('/api/klasorler') || yol === '/api/sira' || yol.startsWith('/api/gruplar'))) return;
   const klasor = yol.match(/^\/api\/klasorler\/([0-9a-f]{8})/);
   const yollar = ['/api/klasorler', klasor && `/api/klasorler/${klasor[1]}`].filter(Boolean);
   for (const y of yollar) oku(y, { arka: true }).catch(() => {});
@@ -188,6 +188,11 @@ export const api = {
   guncelle: (id, veri) => istek('PATCH', k(id), veri, { aciklama: 'Klasör bilgisi' }),
   sil: (id) => istek('DELETE', k(id), {}, { aciklama: 'Klasör silme' }),
   sira: (sira) => istek('PUT', '/api/sira', { sira }, { aciklama: 'Klasör sırası' }),
+  // ana ekran grupları; klasörün grubu: guncelle(id, { grup }) (null: grupsuz)
+  grupOlustur: (ad) => istek('POST', '/api/gruplar', { ad, id: kimlik() }, { aciklama: `"${ad}" grubu` }),
+  grupGuncelle: (gid, ad) => istek('PATCH', `/api/gruplar/${encodeURIComponent(gid)}`, { ad }, { aciklama: 'Grup adı' }),
+  grupSil: (gid) => istek('DELETE', `/api/gruplar/${encodeURIComponent(gid)}`, {}, { aciklama: 'Grup kaldırma' }),
+  grupSirasi: (sira) => istek('PUT', '/api/gruplar/sira', { sira }, { aciklama: 'Grup sırası' }),
   detay: (id) => istek('GET', k(id)),
   konular: (id, konular) => istek('PUT', `${k(id)}/konular`, { konular }, { aciklama: 'Konular' }),
   notlar: (id, notlar) => istek('PUT', `${k(id)}/notlar`, { notlar }, { aciklama: 'Notlar' }),

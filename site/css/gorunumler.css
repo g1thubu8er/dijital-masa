@@ -28,6 +28,151 @@
   align-content: start;
 }
 
+/* ------------------------------------------------------- gruplar
+   En az bir grup varken ızgara bölümlere ayrılır. Bütün bölümler aynı kare boyunu ve sütun
+   sayısını paylaşır (--kenar, --sutun): kareler gruplar arasında da aynı hizada durur. */
+.izgara.gruplu {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: var(--b6);
+}
+
+.izgara.gruplu.kayiyor {
+  justify-content: flex-start;
+}
+
+.grup {
+  width: calc(var(--sutun, 1) * var(--kenar, 0px) + (var(--sutun, 1) - 1) * var(--bosluk, 16px));
+  max-width: 100%;
+}
+
+.grup-ust {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--b2);
+  min-height: var(--dokunma);
+  border-bottom: 1px solid var(--cizgi);
+  transition: border-color var(--sure-kisa) var(--egri-cikis);
+}
+
+.grup-ust.hedef-icine {
+  border-bottom-color: var(--murekkep);
+}
+
+.grup-ac {
+  display: flex;
+  align-items: baseline;
+  gap: var(--b2);
+  min-width: 0;
+  min-height: var(--dokunma);
+  padding: var(--b2) var(--b2) var(--b2) 0;
+  font: inherit;
+  color: var(--murekkep);
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.grup-ac-sabit {
+  cursor: default;
+}
+
+.grup-ok {
+  display: inline-flex;
+  align-self: center;
+  color: var(--soluk);
+  transition: transform var(--sure-orta) var(--egri-cikis);
+}
+
+.grup-ok svg {
+  width: 16px;
+  height: 16px;
+}
+
+.grup:not(.katli) .grup-ok {
+  transform: rotate(90deg);
+}
+
+.grup-ad {
+  overflow: hidden;
+  font-family: var(--yazi-baslik);
+  font-size: var(--t-lg);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.grup-sayi {
+  flex: none;
+  font-size: var(--t-xs);
+  color: var(--soluk);
+}
+
+/* katlama: satır yüksekliği 1fr -> 0fr (içerik ölçülmeden yumuşak kapanır) */
+.grup-govde {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--sure-orta) var(--egri-cikis),
+    opacity var(--sure-orta) var(--egri-cikis);
+}
+
+.grup.katli .grup-govde {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.grup-izgara {
+  display: grid;
+  grid-template-columns: repeat(var(--sutun, 1), var(--kenar, 0px));
+  grid-auto-rows: var(--kenar, 0px);
+  gap: var(--bosluk, 16px);
+  min-height: 0;
+  overflow: hidden;
+  /* basma ölçeği ve odak halkası kırpılmasın diye kenarda küçük pay */
+  margin: 0 -6px;
+  padding: var(--b3) 6px 6px;
+  transition: padding var(--sure-orta) var(--egri-cikis);
+}
+
+.grup.katli .grup-izgara {
+  padding-block: 0;
+}
+
+/* boş grubun yer tutucusu: bırakma hedefi de olur */
+.kutu-yer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--b1);
+  padding: var(--b4);
+  text-align: center;
+  border: 1px dashed var(--cizgi-guclu);
+  border-radius: var(--r-xl);
+  transition: border-color var(--sure-kisa) var(--egri-cikis), background-color var(--sure-kisa) var(--egri-cikis);
+}
+
+.kutu-yer-baslik {
+  font-family: var(--yazi-baslik);
+  font-weight: 800;
+}
+
+.kutu-yer-not {
+  font-size: var(--t-xs);
+}
+
+.kutu-yer.hedef-icine,
+.kutu-ekle.hedef-icine {
+  border-color: var(--murekkep);
+  background-color: var(--yuzey);
+}
+
 .ana-bos {
   grid-column: 1 / -1;
   margin: var(--b2) 0 0;

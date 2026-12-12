@@ -487,3 +487,35 @@ dialog.pencere[open] {
     transition-duration: 1ms !important;
   }
 }
+
+/* "gruba taşı" penceresi: grup seçenekleri ve yeni grup adı */
+.grup-secenekler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--b1);
+  max-height: min(50vh, 360px);
+  overflow-y: auto;
+}
+
+.grup-secenek {
+  display: flex;
+  align-items: center;
+  gap: var(--b3);
+  min-height: var(--dokunma);
+}
+
+.grup-secenek label {
+  flex: 1;
+  cursor: pointer;
+}
+
+.grup-secenek input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--murekkep);
+}
+
+.grup-secenek-yeni .girdi {
+  flex: 1;
+}

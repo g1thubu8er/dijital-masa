@@ -63,6 +63,7 @@ function listeyeUygula(oge, veri) {
     return veri;
   }
   if (!veri) return veri;
+  if (oge.yol.startsWith('/api/gruplar')) return gruplaraUygula(oge, veri);
   if (oge.yol === '/api/sira') {
     const yer = new Map(oge.govde.sira.map((id, i) => [id, i]));
     veri.klasorler.sort((a, b) => (yer.get(a.id) ?? 1e9) - (yer.get(b.id) ?? 1e9));
@@ -77,6 +78,25 @@ function listeyeUygula(oge, veri) {
   else if (alt.startsWith('ogeler/') && oge.yontem === 'DELETE') {
     const kat = alt.split('/')[1];
     ozet.sayilar[kat] = Math.max(0, (ozet.sayilar[kat] || 0) - 1);
+  }
+  return veri;
+}
+
+/** Ana ekran gruplarına bekleyen değişiklikler: kur, adlandır, sırala, kaldır (sunucudaki kurallarla aynı). */
+function gruplaraUygula(oge, veri) {
+  const gruplar = (veri.gruplar ||= []);
+  const gid = decodeURIComponent(oge.yol.slice('/api/gruplar/'.length));
+  if (oge.yol === '/api/gruplar' && oge.yontem === 'POST') {
+    if (!gruplar.some((g) => g.id === oge.govde.id)) gruplar.push({ id: oge.govde.id, ad: oge.govde.ad.trim() });
+  } else if (oge.yol === '/api/gruplar/sira') {
+    const yer = new Map(oge.govde.sira.map((id, i) => [id, i]));
+    gruplar.sort((a, b) => (yer.get(a.id) ?? 1e9) - (yer.get(b.id) ?? 1e9));
+  } else if (oge.yontem === 'PATCH') {
+    const grup = gruplar.find((g) => g.id === gid);
+    if (grup) grup.ad = oge.govde.ad.trim();
+  } else if (oge.yontem === 'DELETE') {
+    veri.gruplar = gruplar.filter((g) => g.id !== gid);
+    for (const k of veri.klasorler) if (k.grup === gid) k.grup = null;
   }
   return veri;
 }
@@ -170,6 +190,11 @@ export function yerelYanit(oge, ham) {
   const detay = () => (kid ? ortula(`/api/klasorler/${kid}`, ham(`/api/klasorler/${kid}`)) : null);
   if (oge.yol === '/api/klasorler') return ozetYap(oge.govde);
   if (oge.yol === '/api/sira') return { sira: oge.govde.sira };
+  if (oge.yol === '/api/gruplar') return { id: oge.govde.id, ad: oge.govde.ad.trim() };
+  if (oge.yol === '/api/gruplar/sira') return { sira: oge.govde.sira };
+  if (oge.yol.startsWith('/api/gruplar/') && oge.yontem === 'PATCH') {
+    return { id: decodeURIComponent(oge.yol.slice('/api/gruplar/'.length)), ad: oge.govde.ad.trim() };
+  }
   if (alt === '' && oge.yontem === 'PATCH') {
     const liste = ortula('/api/klasorler', ham('/api/klasorler'));
     return liste?.klasorler.find((k) => k.id === kid) || { id: kid, ...oge.govde };

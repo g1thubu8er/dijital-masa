@@ -171,10 +171,9 @@ dialog.pencere,
    parmak bir şeye dokunduğunda yanıt hemen gelir, hiçbir şey ağır ağır süzülmez. */
 @media (max-width: 560px), (pointer: coarse) {
   :root {
-    --sure-kisa: 140ms;
-    --sure-orta: 220ms;
-    --sure-uzun: 340ms;
-    --egri-cikis: cubic-bezier(0.32, 0.72, 0, 1);
+    --sure-kisa: 170ms;
+    --sure-orta: 280ms;
+    --sure-uzun: 420ms;
   }
 }
 

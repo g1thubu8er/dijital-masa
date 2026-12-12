@@ -35,7 +35,11 @@ export const ulasilamaz = (yanit) => (yanit.status >= 502 && yanit.status <= 504
 
 /** Tek kuyruk ögesini gönderir. Sonuç: tamam | ulasilamadi | yetki | hata. */
 export async function gonder(oge) {
-  const basliklar = { 'X-Tezgah': '1', 'X-Islem': oge.kimlik, ...yetkiBasliklari(), ...(oge.basliklar || {}) };
+  // işlem kimliği yalnız kuyruğa giren (telefondaki) yazmalarda var; yoksa başlık hiç gitmez
+  // (fetch null'ı "null" yazısına çevirir, sunucu da onu geçersiz kimlik diye reddeder)
+  const basliklar = {
+    'X-Tezgah': '1', ...(oge.kimlik ? { 'X-Islem': oge.kimlik } : {}), ...yetkiBasliklari(), ...(oge.basliklar || {}),
+  };
   let govde;
   if (oge.dosya) {
     govde = oge.dosya;
