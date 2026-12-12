@@ -125,3 +125,40 @@ export function evetHayir(metin) {
   if (/\b(evet|onayla|onaylıyorum|onayliyorum|tamam|olur|yap|sil|devam)\b/.test(m)) return true;
   return null;
 }
+
+/**
+ * Sunucudan gelen WAV'ı çalar (Piper Türkçe sesi). seviye(0..1) çıkış şiddetiyle küreyi oynatır.
+ * {bitti: Promise (çalma bitince ya da kesilince çözülür), kes()} döner; çalınamazsa bitti reddedilir.
+ */
+export function sesCal(blob, seviye = () => {}) {
+  const adres = URL.createObjectURL(blob);
+  const ses = new Audio(adres);
+  let ctx = null;
+  let nabiz = null;
+  const temizle = () => {
+    clearInterval(nabiz);
+    ses.pause();
+    URL.revokeObjectURL(adres);
+    ctx?.close().catch(() => {});
+  };
+  const bitti = new Promise((coz, red) => {
+    ses.onended = () => { temizle(); coz(); };
+    ses.onerror = () => { temizle(); red(new Error('Ses çalınamadı')); };
+    try {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const analiz = ctx.createAnalyser();
+      analiz.fftSize = 512;
+      ctx.createMediaElementSource(ses).connect(analiz);
+      analiz.connect(ctx.destination);
+      const veri = new Uint8Array(analiz.fftSize);
+      nabiz = setInterval(() => {
+        analiz.getByteTimeDomainData(veri);
+        let toplam = 0;
+        for (const b of veri) toplam += ((b - 128) / 128) ** 2;
+        seviye(Math.min(1, Math.sqrt(toplam / veri.length) * 4));
+      }, 60);
+    } catch { /* analiz yok: küre yine de durumuyla canlı kalır */ }
+    ses.play().catch((h) => { temizle(); red(h); });
+  });
+  return { bitti, kes: () => { temizle(); } };
+}

@@ -28,7 +28,8 @@ export function asistanArayuzu() {
     class: 'as-kure', type: 'button', 'aria-label': 'Asistan: dokun ve konuş', title: 'Dokun ve konuş',
     on: { click: () => asistan.dinleDegistir() },
   }, orb.el);
-  const altyazi = el('p', { class: 'as-altyazi', 'aria-live': 'polite' });
+  // konuşma küre altında yazılmaz; yalnız ekran okuyucu için gizli durum metni
+  const altyazi = el('p', { class: 'as-durum-oku', 'aria-live': 'polite' });
   const sohbetDugme = ikonDugme('sohbet', 'Sohbet panelini aç', () => asistan.panelDegistir(), { class: 'ikon-dugme as-yan' });
   const durdurDugme = ikonDugme('dur', 'Durdur', () => asistan.durdur(), { class: 'ikon-dugme as-yan as-durdur' });
   const sahne = el('section', { class: 'as-sahne', 'aria-label': 'Asistan' },
@@ -126,7 +127,6 @@ export function asistanArayuzu() {
     orb.durum(s.durum);
     const mesgul = s.durum !== 'bosta';
     altyazi.textContent = s.altyazi || DURUM_YAZISI[s.durum] || (asistan.tanimaVar ? 'Dokun ve konuş' : 'Dokun ve yaz');
-    altyazi.classList.toggle('as-altyazi-soluk', !s.altyazi);
     sahne.dataset.durum = s.durum;
     durdurDugme.hidden = !mesgul;
     sohbetDugme.setAttribute('aria-expanded', String(s.panelAcik));

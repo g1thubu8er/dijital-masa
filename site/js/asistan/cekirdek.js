@@ -5,7 +5,7 @@
 
 import { api } from '../api.js';
 import { uzakMi } from '../uzak.js';
-import { altyaziOzeti, dinle, evetHayir, konus, okumaVar, okunacak, tanimaVar } from './ses.js';
+import { altyaziOzeti, dinle, evetHayir, konus, okumaVar, okunacak, sesCal, tanimaVar } from './ses.js';
 
 const KAYIT = 'tezgah:asistan';
 const MODEL_ANAHTARI = 'tezgah:asistan-model';
@@ -38,6 +38,7 @@ const s = {
   degisti: false,
   isteHata: false,
   sonCevap: '',
+  sesVar: false,
 };
 let zamanlayici = null;
 let altyaziZamani = null;
@@ -86,10 +87,32 @@ function sesiKes() {
   if (konusmayiKes) { konusmayiKes(); konusmayiKes = null; }
 }
 
+/** Metni okur: önce sunucudaki Türkçe Piper sesi; olmazsa/çalmazsa tarayıcı sesi; o da yoksa sessiz geçer. */
 function oku(metin, sonra = () => {}) {
-  if (!okumaVar || !metin) { sonra(); return; }
+  if (!metin) { sonra(); return; }
   ayarla('konusuyor');
-  konusmayiKes = konus(metin, { seviye, bitti: () => { konusmayiKes = null; sonra(); } });
+  let kesildi = false;
+  let calan = null;
+  let tarayici = null;
+  konusmayiKes = () => {
+    kesildi = true;
+    calan?.kes();
+    tarayici?.();
+  };
+  const bitti = () => { konusmayiKes = null; if (!kesildi) sonra(); };
+  const tarayiciSesi = () => {
+    if (kesildi) return;
+    if (!okumaVar) { bitti(); return; }
+    tarayici = konus(metin, { seviye, bitti });
+  };
+  if (!s.sesVar) { tarayiciSesi(); return; }
+  api.asistanSes(metin)
+    .then((blob) => {
+      if (kesildi) return undefined;
+      calan = sesCal(blob, seviye);
+      return calan.bitti.then(bitti);
+    })
+    .catch(() => tarayiciSesi());
 }
 
 function sesliOnay(m) {
@@ -179,7 +202,7 @@ function bitir(d) {
   s.sesli = false;
   s.isteHata = false;
   if (cevap) altyaziYaz(altyaziOzeti(cevap));
-  if (sesli && cevap && okumaVar) {
+  if (sesli && cevap) {
     const { metin, kisaldi } = okunacak(cevap);
     if (kisaldi) s.panelAcik = true;
     const ek = kisaldi && !/ekranda/i.test(metin) ? ' Ayrıntıları ekranda gösterdim.' : '';
@@ -267,6 +290,7 @@ async function durumuYenile() {
     const d = await api.asistanDurum();
     s.hazir = d.hazir;
     s.kalan = d.kalan;
+    s.sesVar = Boolean(d.ses);
     if (!d.hazir && !s.mesajlar.some((m) => m.yok)) ekle({ tur: 'hata', m: 'Claude Code bu bilgisayarda bulunamadı.', yok: true });
     if (d.calisan && !s.isId) { // sayfa yenilendi ya da başka cihazdan başlamış bir iş var: kaldığı yerden izle
       s.isId = d.calisan;

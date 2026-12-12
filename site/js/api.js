@@ -264,6 +264,18 @@ export const api = {
   asistanIs: (id, sonra) => asistanOku(`/api/asistan/is/${encodeURIComponent(id)}?sonra=${sonra}`),
   asistanOnay: (id, onay, karar) => istek('POST', `/api/asistan/is/${encodeURIComponent(id)}/onay`, { onay, karar }, { kuyruksuz: true }),
   asistanIptal: (id) => istek('POST', `/api/asistan/is/${encodeURIComponent(id)}/iptal`, {}, { kuyruksuz: true }),
+  /** Yanıtı Piper ile Türkçe okuyan WAV (Blob); hata fırlatırsa arayüz tarayıcı sesine döner. */
+  asistanSes: async (metin) => {
+    let yanit = null;
+    try {
+      yanit = await sinirliFetch(`${sunucuKoku()}/api/asistan/ses`, {
+        method: 'POST', headers: { ...BASLIK, ...yetkiBasliklari(), 'Content-Type': 'application/json' }, body: JSON.stringify({ metin }),
+      });
+    } catch { /* aşağıda: ulaşılamadı */ }
+    if (!yanit || ulasilamaz(yanit)) throw ulasilamadiHatasi();
+    if (!yanit.ok) throw new Error(`Ses üretilemedi (${yanit.status})`);
+    return yanit.blob();
+  },
   asistanGunluk: () => asistanOku('/api/asistan/gunluk'),
   asistanGeri: (gid) => istek('POST', `/api/asistan/gunluk/${encodeURIComponent(gid)}/geri`, {}, { kuyruksuz: true }),
   /** Takvim aboneliği adresleri ({yerel, internet}); yalnız bilgisayarda. */

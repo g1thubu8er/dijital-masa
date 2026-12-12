@@ -68,25 +68,15 @@
   visibility: hidden;
 }
 
-.as-altyazi {
-  max-width: min(560px, 100%);
-  min-height: 2.9em;
-  margin: -14px 0 0;
-  text-align: center;
-  font-size: var(--t-sm);
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+/* Konuşma küre altında yazılmaz; ekran okuyucular için görünmez durum metni. */
+.as-durum-oku {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
   overflow: hidden;
-}
-
-.as-altyazi-soluk {
-  color: var(--soluk);
-  font-family: var(--yazi-mono);
-  font-size: var(--t-xs);
-  letter-spacing: 0.04em;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* ------------------------------------------------------------------ panel */
@@ -382,12 +372,6 @@
     height: 160px;
   }
 
-  .as-altyazi {
-    margin-top: -10px;
-    min-height: 2.7em;
-    padding: 0 var(--b2);
-  }
-
   /* tam ekran değil: alttan yükselen sayfa; üstte kürenin ve kartların bir kısmı görünür kalır */
   .as-panel {
     left: var(--b2);
@@ -405,9 +389,6 @@
     height: 120px;
   }
 
-  .as-altyazi {
-    margin-top: -6px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
