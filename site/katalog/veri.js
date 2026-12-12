@@ -345,6 +345,12 @@ const OZELLIKLER = [
     neden: 'Kendini sınamak okumaktan çok daha iyi öğretir ama soru yazmak zaman alır.',
     nasil: 'Not menüsünde “Soru üret”; sorular Soru kartları destesine eklenir. Model yanılırsa kart düzenlenir ya da silinir.',
   },
+  {
+    no: 53, kat: 'yardimci', ad: 'Asistan (Claude Code)', kurulu: true, emek: 3, dikkat: 3,
+    ozet: 'Sohbetle uygulamayı yönet: not, konu, hatırlatma, dosya ekle ve düzenle; notlardan ve PDF’lerden cevapla.',
+    neden: 'Klasör klasör gezip tek tek düzenlemek yerine “şu derse üç konu ekle, cumaya hatırlatma kur” demek daha hızlı; veri de zaten uygulamada.',
+    nasil: 'Ana ekranda kartların üstündeki küreye dokun ve konuş (ya da soldaki düğmeyle küçük sohbet panelini aç, yaz). Yanıt kısa okunur, ayrıntı panelde kalır. İş bilgisayardaki Claude Code’da (claude -p) çalışır, giriş bilgin kullanılır; API anahtarı gerekmez. Ekleme ve düzenleme otomatiktir, “Geri al” düğmesiyle döner. Silme, bilgisayardan dosya kopyalama ve 5’ten fazla değişiklik önce onay kartı çıkarır; bilgisayar dosyası onayı yalnız bilgisayardan verilir. PDF okuduktan sonra yazma da onaya düşer (içine gizli talimat konabilir). Günde 40 iş; asistan kapalıyken ya da bilgisayar kapalıyken çalışmaz.',
+  },
 ];
 
 const KURULU = [
@@ -380,4 +386,5 @@ const KURULU = [
   ['Not şablonları', 'Yeni not iskeletle açılır; şablonlar depoda düz metin.'],
   ['Paylaş menüsünden ekleme', 'Telefonda paylaş → Dijital Masa; Gelen kutusu’ndan klasöre eklenir.'],
   ['Telefona bildirim', 'Hatırlatmalar bilgisayar kapalıyken de telefona (Web Push) gelir; hatırlatma vakitleri röleye bırakılır.'],
+  ['Asistan küresi', 'Ana ekranda parlayan küre: dokun, konuş; ekleme/düzenleme otomatik ve geri alınabilir, silme ve toplu işler onay ister.'],
 ];

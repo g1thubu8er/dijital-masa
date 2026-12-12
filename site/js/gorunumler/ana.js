@@ -2,6 +2,7 @@
 // Düzenle ile klasörler tek tek seçilip bir grupta toplanır; grup, ana ekranda arkasında katmanlar
 // görünen tek bir kare (çekmece) olarak durur ve tıklanınca kendi sayfasında açılır (grup.js).
 
+import { asistanArayuzu } from '../asistan/arayuz.js';
 import { api } from '../api.js';
 import { gelenSayisi } from '../gelen.js';
 import { gruplaPenceresi, grupAdiPenceresi } from '../gruplar.js';
@@ -63,6 +64,7 @@ export async function anaGorunum(ctx) {
   }, ikon('kalem'), 'Düzenle');
   const alt = el('footer', { class: 'ana-alt' },
     el('div', { class: 'ana-alt-normal' }, el('div', { class: 'ana-alt-sol' }, simdiDugme, takvimDugme, gelenDugme, duzenleDugme), temaDugme));
+  const asistanKure = asistanArayuzu();
   const kok = el('section', { class: `gorunum ana ${temaSinifi()}`, 'aria-label': 'Klasörler' },
     el('header', { class: 'ust' },
       el('div', { class: 'marka', text: 'Dijital Masa' }),
@@ -70,8 +72,10 @@ export async function anaGorunum(ctx) {
         ikonDugme('ara', 'Ara (Ctrl+K)', () => ctx.ara()),
         yerelMi() && ikonDugme('telefon', 'Telefonu bağla', () => telefonPenceresi()),
         yerelMi() && ikonDugme('depo', 'Depoyu dosya yöneticisinde aç', () => api.depoyuAc().catch(hataBildir)))),
+    asistanKure.sahne,
     alan,
-    alt);
+    alt,
+    asistanKure.panel);
 
   const tumKutular = () => [...izgara.querySelectorAll('.kutu')];
   /** Durum değişikliğini kareler yerinden kayarak (FLIP) çizer. */
@@ -299,6 +303,7 @@ export async function anaGorunum(ctx) {
   const gozcu = new ResizeObserver(() => boyutla());
   gozcu.observe(alan);
   ciz();
+  asistanKure.baslat();
 
   return {
     el: kok,
@@ -318,6 +323,7 @@ export async function anaGorunum(ctx) {
       document.removeEventListener('keydown', boslukBasti);
       document.removeEventListener('keyup', boslukBirakti);
       gozcu.disconnect();
+      asistanKure.yik();
       secim.yik();
     },
   };

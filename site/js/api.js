@@ -181,6 +181,18 @@ function onbellegiTazele(yol) {
 const k = (id) => `/api/klasorler/${id}`;
 const o = (id, kat, ad) => `${k(id)}/ogeler/${kat}/${encodeURIComponent(ad)}`;
 
+/** Önbelleğe girmeyen, kuyruğa alınmayan GET (asistan yoklaması). */
+async function asistanOku(yol) {
+  let yanit = null;
+  try {
+    yanit = await sinirliFetch(`${sunucuKoku()}${yol}`, { headers: { ...BASLIK, ...yetkiBasliklari() } });
+  } catch { /* aşağıda: ulaşılamadı */ }
+  if (!yanit || ulasilamaz(yanit)) throw ulasilamadiHatasi();
+  const veri = await yanit.json().catch(() => ({}));
+  if (!yanit.ok) throw new Error(veri.hata || `İstek başarısız (${yanit.status})`);
+  return veri;
+}
+
 export const api = {
   klasorler: () => istek('GET', '/api/klasorler'),
   /** Genel arama (Ctrl+K) dizini: klasörler, gruplar ve her ögenin düz listesi; çevrimdışıyken son kopya. */
@@ -245,6 +257,15 @@ export const api = {
   pushAbone: (abone) => istek('PUT', '/api/push/abone', abone, { kuyruksuz: true }),
   pushAboneSil: () => istek('DELETE', '/api/push/abone', {}, { kuyruksuz: true }),
   pushDene: () => istek('POST', '/api/push/dene', {}, { kuyruksuz: true }),
+  /** Asistan (bilgisayardaki Claude Code): kota/durum, iş başlat, olayları yokla, onay, durdur, günlük, geri al.
+   *  Hiçbiri kuyruğa girmez ve önbelleğe yazılmaz: bilgisayar kapalıysa hata verir. */
+  asistanDurum: () => asistanOku('/api/asistan'),
+  asistanBaslat: (istem, gecmis, model, sesli = false) => istek('POST', '/api/asistan/is', { istem, gecmis, model, sesli }, { kuyruksuz: true }),
+  asistanIs: (id, sonra) => asistanOku(`/api/asistan/is/${encodeURIComponent(id)}?sonra=${sonra}`),
+  asistanOnay: (id, onay, karar) => istek('POST', `/api/asistan/is/${encodeURIComponent(id)}/onay`, { onay, karar }, { kuyruksuz: true }),
+  asistanIptal: (id) => istek('POST', `/api/asistan/is/${encodeURIComponent(id)}/iptal`, {}, { kuyruksuz: true }),
+  asistanGunluk: () => asistanOku('/api/asistan/gunluk'),
+  asistanGeri: (gid) => istek('POST', `/api/asistan/gunluk/${encodeURIComponent(gid)}/geri`, {}, { kuyruksuz: true }),
   /** Takvim aboneliği adresleri ({yerel, internet}); yalnız bilgisayarda. */
   abone: () => istek('GET', '/api/abone'),
   aboneYenile: () => istek('POST', '/api/abone/yenile', {}, { kuyruksuz: true }),
