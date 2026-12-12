@@ -21,7 +21,7 @@ const DURUM_YAZISI = {
 const saatYaz = (iso) => new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** @returns {{sahne: HTMLElement, panel: HTMLElement, yik: () => void, odak: () => void}} */
-export function asistanArayuzu() {
+export function asistanArayuzu({ kucuk = false } = {}) {
   const s = asistan.durum;
   const orb = orbOlustur({ boyut: 200 });
   const kureDugme = el('button', {
@@ -32,7 +32,7 @@ export function asistanArayuzu() {
   const altyazi = el('p', { class: 'as-durum-oku', 'aria-live': 'polite' });
   const sohbetDugme = ikonDugme('sohbet', 'Sohbet panelini aç', () => asistan.panelDegistir(), { class: 'ikon-dugme as-yan' });
   const durdurDugme = ikonDugme('dur', 'Durdur', () => asistan.durdur(), { class: 'ikon-dugme as-yan as-durdur' });
-  const sahne = el('section', { class: 'as-sahne', 'aria-label': 'Asistan' },
+  const sahne = el('section', { class: kucuk ? 'as-sahne as-sahne-kucuk' : 'as-sahne', 'aria-label': 'Asistan' },
     el('div', { class: 'as-satir' }, sohbetDugme, kureDugme, durdurDugme), altyazi);
 
   // ------------------------------------------------------------------ panel
@@ -48,7 +48,7 @@ export function asistanArayuzu() {
   const form = el('form', { class: 'as-giris' }, alan, gonderDugme);
   const gunlukDugme = ikonDugme('liste', 'Asistanın yaptığı değişiklikler', () => gunlugiAc());
   const kapatDugme = ikonDugme('kapat', 'Paneli kapat (Esc)', () => asistan.panelKapat());
-  const panel = el('aside', { class: 'as-panel', 'aria-label': 'Asistan sohbeti', hidden: true },
+  const panel = el('aside', { class: kucuk ? 'as-panel as-panel-yuzen' : 'as-panel', 'aria-label': 'Asistan sohbeti', hidden: true },
     el('header', { class: 'as-panel-ust' },
       el('div', { class: 'as-panel-baslik' }, el('strong', { text: 'Asistan' }), sayac),
       el('div', { class: 'as-panel-sag' }, secici, gunlukDugme, kapatDugme)),
@@ -204,7 +204,10 @@ export function asistanArayuzu() {
     sahne,
     panel,
     /** Canvas DOM'a girdikten sonra çağrılır. */
-    baslat: () => orb.baslat(),
+    baslat: () => {
+      orb.baslat();
+      akis.scrollTop = akis.scrollHeight; // DOM'a girdikten sonra: sohbet en son mesajda açılsın
+    },
     odak: () => kureDugme.focus({ preventScroll: true }),
     yik: () => {
       birakAbone();

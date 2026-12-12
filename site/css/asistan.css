@@ -81,7 +81,7 @@
 
 /* ------------------------------------------------------------------ panel */
 .as-panel {
-  position: absolute;
+  position: fixed;
   right: var(--b5);
   bottom: var(--b5);
   z-index: 20;
@@ -365,6 +365,59 @@
   overflow-wrap: anywhere;
 }
 
+/* ------------------------------------------- ana ekran dışında: köşedeki küçük küre */
+.as-yuzen {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.as-yuzen > * {
+  pointer-events: auto;
+}
+
+.as-sahne-kucuk {
+  position: absolute;
+  right: var(--b4);
+  bottom: var(--b4);
+  padding: 0;
+}
+
+.as-sahne-kucuk .as-satir {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.as-sahne-kucuk .as-kure {
+  width: 112px;
+  height: 112px;
+}
+
+.as-sahne-kucuk .as-yan {
+  position: absolute;
+  z-index: 2;
+  left: -30px;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  background: var(--zemin);
+}
+
+.as-sahne-kucuk .as-yan:not(.as-durdur) {
+  top: calc(50% - 40px);
+}
+
+.as-sahne-kucuk .as-durdur {
+  top: calc(50% + 4px);
+}
+
+.as-panel-yuzen {
+  bottom: calc(var(--b4) + 108px);
+  height: min(560px, calc(100% - 108px - 2 * var(--b4) - var(--ust-yukseklik)));
+}
+
 /* ---------------------------------------------------------------- telefon */
 @media (max-width: 560px) {
   .as-kure {
@@ -380,6 +433,16 @@
     width: auto;
     height: min(62%, 520px);
     border-radius: var(--r-xl);
+  }
+
+  .as-sahne-kucuk .as-kure {
+    width: 96px;
+    height: 96px;
+  }
+
+  .as-panel-yuzen {
+    bottom: calc(var(--b2) + 92px);
+    height: min(52%, 460px);
   }
 }
 

@@ -23,6 +23,7 @@ import { temaSinifi, zeminRengi } from './tema.js';
 import { baglanGoster } from './gorunumler/baglan.js';
 import { anahtar, uzakMi } from './uzak.js';
 import { kuyrukHazirla } from './kuyruk.js';
+import { yuzenAyarla } from './asistan/yuzen.js';
 import { esitlemeyiBaslat } from './esitle.js';
 import { esitlemeDurumunuKur } from './esitleme-durumu.js';
 
@@ -106,6 +107,7 @@ async function kur(rota) {
   else if (!rota.panel) gorunum = await klasorGorunum(rota.klasor, ctx);
   else gorunum = await panelGorunum(rota.klasor, rota.panel, ctx);
   gorunum.rota = rota; // klasör ve panel görünümleri grubu bilmez: tam rotayı yönlendirici yazar
+  yuzenAyarla(rota.seviye > 0); // ana ekranda büyük küre görünümün içinde; diğerlerinde köşede küçük
   return gorunum;
 }
 
@@ -191,6 +193,13 @@ async function rotaDegisti() {
 }
 
 window.addEventListener('hashchange', rotaDegisti);
+// Asistan "şunu aç" derse: adres rotaCoz'dan geçer (yalnız bilinen biçimler), geri tuşu normal çalışır.
+window.addEventListener('dm:git', (olay) => {
+  const hash = String(olay.detail || '');
+  if (!/^#\/(?:takvim|(?:g\/[0-9A-Za-z_-]{1,32}\/?)?(?:k\/[0-9a-f]{8}(?:\/[a-z]{3,10})?)?)?$/.test(hash)) return;
+  const rota = rotaCoz(hash);
+  if (!aktif || !ayni(aktif.rota, rota)) git(rota);
+});
 
 // Ctrl+K (Mac: Cmd+K): genel arama. Yazı alanındayken de çalışır; tarayıcının kendi Ctrl+K'sını bastırır.
 document.addEventListener('keydown', (olay) => {

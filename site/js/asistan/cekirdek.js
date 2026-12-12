@@ -166,6 +166,8 @@ function olayIsle(o) {
     ekle({ tur: 'arac', ad: o.ad, ozet: o.ozet, durum: o.durum, gunluk: o.gunluk || null, geriAlindi: false });
     if (o.durum === 'ok') altyaziYaz(o.ozet, true);
     if (o.durum === 'ok' && o.gunluk) s.degisti = true;
+  } else if (o.t === 'git') {
+    window.dispatchEvent(new CustomEvent('dm:git', { detail: o.hash })); // uygulama.js adresi doğrulayıp ekranı açar
   } else if (o.t === 'onay') {
     const m = { tur: 'onay', id: o.id, ozet: o.ozet, neden: o.neden, yerel: Boolean(o.yerel), karar: null };
     ekle(m);
