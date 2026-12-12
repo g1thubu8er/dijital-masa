@@ -1,0 +1,264 @@
+/* Genel arama (Ctrl+K): üstte yazı alanı, altında etiket düğmeleri, sonra sonuç listesi.
+   Renkler yalnız zemin/mürekkep değişkenlerinden gelir; açık ve koyu temada aynı çalışır. */
+dialog.pencere.arama {
+  width: min(680px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: 6vh auto auto;
+  padding: var(--b3);
+  gap: var(--b2);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  border-radius: var(--r-xl);
+}
+
+.arama-ust {
+  display: flex;
+  align-items: center;
+  gap: var(--b3);
+  padding: 0 var(--b2);
+  border-bottom: 1px solid var(--cizgi);
+  transition: border-color var(--sure-kisa);
+}
+
+.arama-ust:focus-within {
+  border-bottom-color: var(--murekkep);
+}
+
+.arama-ust > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--soluk);
+}
+
+.arama-girdi {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font: inherit;
+  font-size: var(--t-lg);
+}
+
+.arama-girdi::placeholder {
+  color: var(--soluk);
+}
+
+/* ------------------------------------------------------------- etiketler */
+.arama-etiketler {
+  display: flex;
+  gap: var(--b2);
+  padding: var(--b1) var(--b2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.arama-etiketler::-webkit-scrollbar {
+  display: none;
+}
+
+.arama-etiket {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--b2);
+  min-height: 36px;
+  padding: 0 var(--b3);
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--cizgi-guclu);
+  border-radius: var(--r-tam);
+  font-size: var(--t-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--sure-kisa) var(--egri-cikis),
+    color var(--sure-kisa) var(--egri-cikis),
+    border-color var(--sure-kisa) var(--egri-cikis),
+    opacity var(--sure-kisa);
+}
+
+.arama-etiket.bos {
+  opacity: 0.45;
+}
+
+.arama-etiket[aria-pressed="true"] {
+  color: var(--zemin);
+  background: var(--murekkep);
+  border-color: var(--murekkep);
+  opacity: 1;
+}
+
+.arama-sayi {
+  font-size: var(--t-xs);
+  opacity: 0.7;
+}
+
+.arama-sayi:empty {
+  display: none;
+}
+
+/* ------------------------------------------------------------- sonuçlar */
+.arama-govde {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.arama-sonuc {
+  margin: 0;
+  padding: var(--b1);
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: min(52dvh, 440px);
+}
+
+.arama-satir {
+  display: grid;
+  grid-template-columns: 6.2rem minmax(0, 1fr);
+  grid-template-areas:
+    "rozet metin"
+    ". baglam";
+  column-gap: var(--b3);
+  row-gap: 2px;
+  align-items: start;
+  min-height: 48px;
+  padding: var(--b2) var(--b3);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+
+.arama-satir[aria-selected="true"] {
+  background: color-mix(in srgb, var(--murekkep) 10%, var(--zemin));
+}
+
+.arama-rozet {
+  grid-area: rozet;
+  justify-self: start;
+  margin-top: 2px;
+  padding: 1px var(--b2);
+  color: var(--soluk);
+  border: 1px solid var(--cizgi-guclu);
+  border-radius: var(--r-tam);
+  font-size: var(--t-xs);
+  white-space: nowrap;
+}
+
+.arama-metin {
+  grid-area: metin;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--t-md);
+  line-height: 1.4;
+}
+
+.arama-metin mark {
+  padding: 0 2px;
+  color: var(--zemin);
+  background: var(--murekkep);
+  border-radius: 3px;
+}
+
+.arama-baglam {
+  grid-area: baglam;
+  overflow: hidden;
+  color: var(--soluk);
+  font-size: var(--t-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arama-durum {
+  padding: var(--b2) var(--b3) 0;
+  color: var(--soluk);
+  font-size: var(--t-sm);
+}
+
+.arama-ipucu {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--b4);
+  padding: 0 var(--b3);
+  color: var(--soluk);
+  font-size: var(--t-xs);
+}
+
+/* ------------------------------------------------------------- sonuca gidince */
+/* arama sonucundan açılan ögenin kısa süreli vurgusu (panel.js) */
+.arama-hedef {
+  animation: arama-hedef 2.2s var(--egri-cikis);
+}
+
+@keyframes arama-hedef {
+  0%,
+  55% {
+    outline: 2px solid var(--murekkep);
+    outline-offset: 4px;
+  }
+
+  100% {
+    outline: 2px solid transparent;
+    outline-offset: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arama-hedef {
+    animation: none;
+    outline: 2px solid var(--murekkep);
+    outline-offset: 4px;
+  }
+}
+
+/* ------------------------------------------------------------- dokunmatik / dar ekran */
+@media (pointer: coarse) {
+  .arama-etiket {
+    min-height: var(--dokunma);
+  }
+
+  .arama-ipucu {
+    display: none;
+  }
+
+  .arama-satir {
+    min-height: var(--dokunma);
+  }
+}
+
+@media (max-width: 560px) {
+  dialog.pencere.arama {
+    margin-top: 3vh;
+    padding: var(--b2);
+  }
+
+  /* dar ekranda rozet ve bağlam üst satırda, metin altında tam genişlikte */
+  .arama-satir {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "rozet baglam"
+      "metin metin";
+    row-gap: var(--b1);
+  }
+
+  .arama-baglam {
+    align-self: center;
+  }
+
+  /* klavye ipucu dar ekranda yer kaplar, işe yaramaz */
+  .arama-ipucu {
+    display: none;
+  }
+
+  .arama-sonuc {
+    max-height: min(58dvh, 440px);
+  }
+}

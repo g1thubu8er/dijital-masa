@@ -41,7 +41,7 @@ export async function grupGorunum(grupId, ctx) {
         on: { click: () => ctx.geri() },
       }, ikon('geri')),
       el('div', { class: 'baslik-grup' }, baslik, turYazi),
-      el('div', { class: 'ust-sag' }, sayac, menuDugme)),
+      el('div', { class: 'ust-sag' }, sayac, ikonDugme('ara', 'Ara (Ctrl+K)', () => ctx.ara()), menuDugme)),
     alan,
     alt);
 

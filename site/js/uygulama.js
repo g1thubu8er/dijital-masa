@@ -9,6 +9,7 @@
 
 import './iz.js'; // imleç gölgesi ve kart ışığı (yan etkili modül)
 import * as gecis from './gecis.js';
+import { aramaAc } from './arama.js';
 import { anaGorunum } from './gorunumler/ana.js';
 import { grupGorunum } from './gorunumler/grup.js';
 import { klasorGorunum } from './gorunumler/klasor.js';
@@ -31,6 +32,8 @@ const ctx = {
   sonPanel: null,
   git,
   geri,
+  ara: () => aramaAc(ctx),
+  aramaHedefi: null, // arama sonucundan açılan panelde öne çıkarılacak öge (panel.js)
 };
 
 let aktif = null;
@@ -182,6 +185,14 @@ async function rotaDegisti() {
 }
 
 window.addEventListener('hashchange', rotaDegisti);
+
+// Ctrl+K (Mac: Cmd+K): genel arama. Yazı alanındayken de çalışır; tarayıcının kendi Ctrl+K'sını bastırır.
+document.addEventListener('keydown', (olay) => {
+  if (!(olay.ctrlKey || olay.metaKey) || olay.altKey || olay.shiftKey || olay.key.toLowerCase() !== 'k') return;
+  if (eslesmeBekliyor()) return;
+  olay.preventDefault();
+  aramaAc(ctx);
+});
 
 document.addEventListener('keydown', (olay) => {
   if (olay.key !== 'Escape' || olay.defaultPrevented) return;

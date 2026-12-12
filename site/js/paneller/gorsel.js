@@ -41,7 +41,7 @@ export default {
 
     function ciz() {
       bos.hidden = k.ogeler.gorsel.length > 0;
-      pano.replaceChildren(...k.ogeler.gorsel.map((o, i) => el('figure', { class: 'gorsel' },
+      pano.replaceChildren(...k.ogeler.gorsel.map((o, i) => el('figure', { class: 'gorsel', dataset: { ad: o.ad } },
         el('button', {
           type: 'button', 'aria-label': `${o.ad} görselini aç`,
           on: { click: () => isikKutusu(i) },

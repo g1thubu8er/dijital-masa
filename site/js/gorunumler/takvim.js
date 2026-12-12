@@ -35,6 +35,7 @@ export async function takvimGorunum(ctx) {
       }, ikon('geri')),
       el('div', { class: 'baslik-grup' }, el('h1', { text: 'Takvim' }), ayYazi),
       el('div', { class: 'ust-sag' },
+        ikonDugme('ara', 'Ara (Ctrl+K)', () => ctx.ara()),
         ikonDugme('sol', 'Önceki ay', () => ayaGit(-1)),
         el('button', { class: 'dugme', type: 'button', text: 'Bugün', on: { click: bugune } }),
         ikonDugme('sag', 'Sonraki ay', () => ayaGit(1)))),

@@ -51,6 +51,7 @@ export async function anaGorunum(ctx) {
     el('header', { class: 'ust' },
       el('div', { class: 'marka', text: 'Dijital Masa' }),
       el('div', { class: 'ust-sag' }, toplamYazi,
+        ikonDugme('ara', 'Ara (Ctrl+K)', () => ctx.ara()),
         yerelMi() && ikonDugme('telefon', 'Telefonu bağla', () => telefonPenceresi()),
         yerelMi() && ikonDugme('depo', 'Depoyu dosya yöneticisinde aç', () => api.depoyuAc().catch(hataBildir)))),
     alan,

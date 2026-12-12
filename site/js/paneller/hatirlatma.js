@@ -88,7 +88,7 @@ export default {
         'aria-label': `${h.metin}: ${h.bitti ? 'yapıldı' : 'yapılmadı'}`,
         on: { click: () => { h.bitti = !h.bitti; ciz(); kaydet(); } },
       }, ikon('tik'));
-      return el('li', { class: `hatirlatma${h.bitti ? ' bitti' : ''}${!h.bitti && gecti(h) ? ' gecti' : ''}` },
+      return el('li', { class: `hatirlatma${h.bitti ? ' bitti' : ''}${!h.bitti && gecti(h) ? ' gecti' : ''}`, dataset: { id: h.id } },
         kutucuk,
         el('span', { class: 'hatirlatma-metin', text: h.metin, lang: 'tr' }),
         el('span', { class: 'hatirlatma-zaman mono', text: zamanYaz(h.zaman) }),

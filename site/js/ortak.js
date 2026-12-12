@@ -38,6 +38,7 @@ const IKONLAR = {
   telefon: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>',
   sil: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   kapat: '<path d="M6 6l12 12M18 6L6 18"/>',
+  ara: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   oynat: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
   duraklat: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/>',
   kayit: '<circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/>',

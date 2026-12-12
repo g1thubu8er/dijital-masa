@@ -1,7 +1,8 @@
 // Panel görünümü: tam sayfa, ana ekranın temasında. Kartın yakınlaşarak büyümüş hali.
 
 import { api } from '../api.js';
-import { el, ikon } from '../ortak.js';
+import { hedefiGoster } from '../arama.js';
+import { el, ikon, ikonDugme } from '../ortak.js';
 import { PANELLER } from '../paneller/index.js';
 import { temaSinifi } from '../tema.js';
 
@@ -28,12 +29,29 @@ export async function panelGorunum(klasorId, panelAdi, ctx) {
     yenile: async () => Object.assign(klasor, await api.detay(klasorId)),
     git: ctx.git,
   });
+  ustSag.prepend(ikonDugme('ara', 'Ara (Ctrl+K)', () => ctx.ara()));
+
+  // Arama sonucundan gelindiyse ilgili öge öne çıkar: geçiş bitince (odak) ya da zaten bu panelde
+  // aranıp seçildiyse (dm:arama-hedef) hemen.
+  const hedefeGit = () => {
+    const h = ctx.aramaHedefi;
+    if (!h || h.klasor !== klasorId || h.panel !== panelAdi) return;
+    ctx.aramaHedefi = null;
+    hedefiGoster(govde, h);
+  };
+  window.addEventListener('dm:arama-hedef', hedefeGit);
 
   return {
     el: kok,
     rota: { seviye: 2, klasor: klasorId, panel: panelAdi },
     kaynak: () => null,
-    odak: () => kurulu.odak?.(),
-    yik: () => kurulu.yik?.(),
+    odak: () => {
+      kurulu.odak?.();
+      hedefeGit();
+    },
+    yik: () => {
+      window.removeEventListener('dm:arama-hedef', hedefeGit);
+      kurulu.yik?.();
+    },
   };
 }

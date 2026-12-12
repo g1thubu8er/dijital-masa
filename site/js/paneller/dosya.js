@@ -33,7 +33,7 @@ export default {
 
     function ciz() {
       bos.hidden = k.ogeler.dosya.length > 0;
-      liste.replaceChildren(...k.ogeler.dosya.map((o) => el('li', { class: 'dosya-satiri' },
+      liste.replaceChildren(...k.ogeler.dosya.map((o) => el('li', { class: 'dosya-satiri', dataset: { ad: o.ad } },
         el('button', {
           class: 'dosya-ac', type: 'button', title: 'Varsayılan uygulamayla aç',
           on: { click: () => api.ogeAc(k.id, 'dosya', o.ad).catch(hataBildir) },

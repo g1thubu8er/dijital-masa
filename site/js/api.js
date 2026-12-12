@@ -183,6 +183,8 @@ const o = (id, kat, ad) => `${k(id)}/ogeler/${kat}/${encodeURIComponent(ad)}`;
 
 export const api = {
   klasorler: () => istek('GET', '/api/klasorler'),
+  /** Genel arama (Ctrl+K) dizini: klasörler, gruplar ve her ögenin düz listesi; çevrimdışıyken son kopya. */
+  dizin: () => istek('GET', '/api/dizin'),
   // Kimliği istemci verir: telefonda çevrimdışı oluşturulan klasöre sonraki değişiklikler başvurabilsin.
   olustur: (ad, tur, sinav = null) => istek('POST', '/api/klasorler', { ad, tur, sinav, id: kimlik() }, { aciklama: `"${ad}" klasörü` }),
   guncelle: (id, veri) => istek('PATCH', k(id), veri, { aciklama: 'Klasör bilgisi' }),

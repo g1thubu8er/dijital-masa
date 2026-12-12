@@ -25,6 +25,7 @@ export async function klasorGorunum(klasorId, ctx) {
       }, ikon('geri')),
       el('div', { class: 'baslik-grup' }, baslik, turYazi),
       el('div', { class: 'ust-sag' }, sayac,
+        ikonDugme('ara', 'Ara (Ctrl+K)', () => ctx.ara()),
         yerelMi() && ikonDugme('depo', 'Klasörü dosya yöneticisinde aç', () => api.klasoruAc(klasorId).catch(hataBildir)))),
     izgara,
     el('div', { class: 'birakma-ipucu', 'aria-hidden': 'true' }, el('span', { text: 'Bırak: türüne göre yerleşir' })));
