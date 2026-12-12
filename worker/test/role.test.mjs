@@ -69,3 +69,37 @@ test('bağlantı koparsa bekleyen istek 504 ile biter', async () => {
   assert.equal(yanit.status, 504);
   assert.equal(yanit.headers.get('X-Masa-Cevrimdisi'), '1');
 });
+
+// ---- canlılık: uyuyan bilgisayarın soketi uç düğümde açık görünür, ama bağlı sayılmamalı
+
+function nabizliKur({ baglanma, nabiz }) {
+  const soket = new SahteSoket();
+  soket.deserializeAttachment = () => (baglanma === null ? null : { ba: Date.now() - baglanma });
+  const ctx = {
+    getWebSockets: () => [soket],
+    getWebSocketAutoResponseTimestamp: () => (nabiz === null ? null : new Date(Date.now() - nabiz)),
+  };
+  return { role: new Role(ctx, { KOKENLER: 'https://ornek.github.io' }), soket };
+}
+
+test('sessiz kalan (uyuyan) bilgisayara istek gitmez: 30 sn beklemeden hemen 503', async () => {
+  const { role, soket } = nabizliKur({ baglanma: 600_000, nabiz: 120_000 });
+  const basla = Date.now();
+  const y = await role.ilet(new Request('https://r.dev/api/klasorler', { headers: { Origin: 'https://ornek.github.io' } }));
+  assert.equal(y.status, 503);
+  assert.equal(y.headers.get('X-Masa-Cevrimdisi'), '1');
+  assert.equal(soket.giden.length, 0);
+  assert.ok(Date.now() - basla < 1000);
+});
+
+test('nabzı yeni olan ya da yeni bağlanan bilgisayar bağlı sayılır', () => {
+  assert.ok(nabizliKur({ baglanma: 600_000, nabiz: 10_000 }).role.pc());
+  assert.ok(nabizliKur({ baglanma: 5_000, nabiz: null }).role.pc());
+});
+
+test('nabız verisi olmayan eski bağlantıya kuruluştan sonra süre tanınır, sonra sessizse düşer', () => {
+  const { role } = nabizliKur({ baglanma: null, nabiz: null });
+  assert.ok(role.pc());
+  role.olusturma -= 61_000;
+  assert.equal(role.pc(), null);
+});

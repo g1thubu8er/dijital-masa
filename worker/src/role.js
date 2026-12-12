@@ -15,6 +15,12 @@
 export const PROTOKOL = 1;
 const PARCA = 256 * 1024;
 const YANIT_SURESI_MS = 30_000;
+// Bilgisayar uyuyunca soketi uç düğümde uzun süre "açık" görünür; istekler ölü sokete gidip YANIT_SURESI_MS
+// boyunca bekler. Bu yüzden canlılık ayrıca ölçülür: bilgisayar 25 sn'de bir metin CANLILIK_ISTEK yollar,
+// çalışma zamanı bunu nesneyi uyandırmadan CANLILIK_YANIT ile yanıtlayıp zamanını tutar.
+export const CANLILIK_ISTEK = 'masa-ping';
+export const CANLILIK_YANIT = 'masa-pong';
+export const CANLILIK_SURESI_MS = 60_000;
 const ILETILEN_ISTEK = new Set([
   'accept', 'authorization', 'content-type', 'content-length', 'origin', 'range', 'if-range',
   'x-tezgah', 'x-dosya-adi', 'x-sure', 'x-islem',
@@ -63,10 +69,23 @@ export class Role {
     this.env = env;
     this.bekleyen = new Map(); // id -> {coz, reddet, zaman, yazici}
     this.sayac = 0;
+    this.olusturma = Date.now(); // nabız verisi olmayan (eski sürümden kalma) bağlantıya bu andan itibaren süre tanınır
+    if (typeof WebSocketRequestResponsePair !== 'undefined' && typeof ctx.setWebSocketAutoResponse === 'function') {
+      ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(CANLILIK_ISTEK, CANLILIK_YANIT));
+    }
   }
 
+  /** Canlı bilgisayar bağlantısı; sessiz kalmış (uyumuş) soket bağlı sayılmaz. */
   pc() {
-    return this.ctx.getWebSockets('pc')[0] ?? null;
+    return this.ctx.getWebSockets('pc').find((ws) => this.canliMi(ws)) ?? null;
+  }
+
+  canliMi(ws) {
+    // Canlılık arayüzü yoksa (birim testindeki sahte nesne) soket bağlı kabul edilir.
+    if (typeof this.ctx.getWebSocketAutoResponseTimestamp !== 'function' || typeof ws.deserializeAttachment !== 'function') return true;
+    const baglanma = ws.deserializeAttachment()?.ba ?? this.olusturma;
+    const nabiz = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
+    return Date.now() - Math.max(baglanma, nabiz) < CANLILIK_SURESI_MS;
   }
 
   /** Bilgisayarın WebSocket'ini kabul eder (yetki Worker'da denetlendi); eski bağlantı kapanır. */
@@ -76,6 +95,7 @@ export class Role {
     }
     const [istemci, sunucu] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(sunucu, ['pc']); // hibernation: boşta beklerken ücret/süre işlemez
+    sunucu.serializeAttachment({ ba: Date.now() }); // bağlanma anı: ilk nabza kadar canlılık ölçüsü
     return new Response(null, { status: 101, webSocket: istemci });
   }
 

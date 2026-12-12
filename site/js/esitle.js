@@ -11,6 +11,9 @@ import { kuyruk, kuyruktanCikar } from './kuyruk.js';
 import { eslesmeGerekti, sunucuKoku, uzakMi, yetkiBasliklari } from './uzak.js';
 
 const DENEME_ARALIGI_MS = 20_000;
+// Uzak kipte röle, uyuyan bilgisayarı beklerken isteği 30 sn'ye kadar tutabilir; telefon o kadar
+// beklemeden kayıtlı veriye dönsün diye JSON istekleri bu sürede kesilir (dosya yüklemeleri hariç).
+const ISTEK_ZAMAN_ASIMI_MS = 8_000;
 
 let aktariliyor = false;
 let cevrimdisi = false;
@@ -33,6 +36,19 @@ export function cevrimdisiAyarla(deger) {
 export const ulasilamaz = (yanit) => (yanit.status >= 502 && yanit.status <= 504)
   || yanit.headers.get('X-Masa-Cevrimdisi') === '1';
 
+/** fetch; uzak kipte yanıtın BAŞLIKLARI sınırlı sürede gelmezse keser. Süre başlıklar gelince biter:
+ * gövde yavaş inse de kesilmez (kesilseydi json() sessizce boş dönüp önbelleği ezerdi). */
+export async function sinirliFetch(adres, secenek = {}) {
+  if (!uzakMi()) return fetch(adres, secenek);
+  const denetci = new AbortController();
+  const zaman = setTimeout(() => denetci.abort(), ISTEK_ZAMAN_ASIMI_MS);
+  try {
+    return await fetch(adres, { ...secenek, signal: denetci.signal });
+  } finally {
+    clearTimeout(zaman);
+  }
+}
+
 /** Tek kuyruk ögesini gönderir. Sonuç: tamam | ulasilamadi | yetki | hata. */
 export async function gonder(oge) {
   // işlem kimliği yalnız kuyruğa giren (telefondaki) yazmalarda var; yoksa başlık hiç gitmez
@@ -50,7 +66,8 @@ export async function gonder(oge) {
   }
   let yanit;
   try {
-    yanit = await fetch(sunucuKoku() + oge.yol, { method: oge.yontem, headers: basliklar, body: govde });
+    const gonderici = oge.dosya ? fetch : sinirliFetch; // dosya yüklemesi uzun sürebilir: sınırsız
+    yanit = await gonderici(sunucuKoku() + oge.yol, { method: oge.yontem, headers: basliklar, body: govde });
   } catch {
     return { durum: 'ulasilamadi' };
   }
@@ -112,7 +129,7 @@ export async function esitle() {
 /** Bilgisayar yeniden açıldı mı (yalnız "kapalı" iken, anahtarsız sağlık ucuyla). */
 async function yokla() {
   try {
-    const yanit = await fetch(`${sunucuKoku()}/api/saglik`, { cache: 'no-store' });
+    const yanit = await sinirliFetch(`${sunucuKoku()}/api/saglik`, { cache: 'no-store' });
     if (!ulasilamaz(yanit) && yanit.ok) cevrimdisiAyarla(false);
   } catch { /* hâlâ kapalı */ }
 }

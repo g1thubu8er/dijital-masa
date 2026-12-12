@@ -4,7 +4,7 @@
 // gösterir (yerel.js), bilgisayar açılınca esitle.js kuyruğu sırayla gönderir.
 
 import {
-  cevrimdisiAyarla, cevrimdisiMi, esitle, gonder, ulasilamaz,
+  cevrimdisiAyarla, cevrimdisiMi, esitle, gonder, ulasilamaz, sinirliFetch,
 } from './esitle.js';
 import { bekleyenDosyaAdresi, kuyrugaEkle, kuyruk } from './kuyruk.js';
 import { kimlik } from './ortak.js';
@@ -68,7 +68,7 @@ async function oku(yol, { arka = false } = {}) {
   const adres = sunucuKoku() + yol;
   let yanit = null;
   try {
-    yanit = await fetch(adres, { headers: { ...BASLIK, ...yetkiBasliklari() } });
+    yanit = await sinirliFetch(adres, { headers: { ...BASLIK, ...yetkiBasliklari() } });
   } catch { /* aşağıda: son bilinen hal */ }
   // 502-504 ya da röle "bilgisayar bağlı değil": geçit var ama bilgisayar kapalı
   if (!yanit || ulasilamaz(yanit)) {
