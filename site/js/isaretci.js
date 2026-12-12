@@ -39,7 +39,7 @@ function formul(tex, blok, katex) {
     if (!katex) throw new Error('KaTeX yok');
     // KaTeX'in kendi ürettiği işaretleme; trust kapalı (\href, \includegraphics vb. çalışmaz)
     kap.innerHTML = katex.renderToString(tex, {
-      displayMode: blok, throwOnError: false, trust: false, strict: false, maxExpand: 500, output: 'htmlAndMathml',
+      displayMode: blok, throwOnError: false, trust: false, strict: false, maxExpand: 500, maxSize: 50, output: 'htmlAndMathml',
     });
   } catch {
     kap.classList.add('formul-ham');

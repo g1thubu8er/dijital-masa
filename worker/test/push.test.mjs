@@ -33,7 +33,7 @@ function kur() {
   return { role, depo, pc, gonderilen, yanitlar };
 }
 
-const abone = (n) => ({ u: `https://push.example.net/s/${n}`, p: 'P', a: 'A', c: `c${n}` });
+const abone = (n) => ({ u: `https://fcm.googleapis.com/fcm/send/${n}`, p: 'P', a: 'A', c: `c${n}` });
 
 test('VAPID anahtarı bir kez üretilir ve kalıcıdır', async () => {
   const { role } = kur();
@@ -68,7 +68,7 @@ test('alarm: vakti gelen olay her aboneliğe bir kez gider, sonraki için alarm 
   });
   await role.alarm();
   assert.deepEqual(gonderilen.map((g) => [g.u, g.yuk.id, g.yuk.b, g.yuk.g]), [
-    ['https://push.example.net/s/1', 'h1:1', 'Fizik', 'Lab raporu'], ['https://push.example.net/s/2', 'h1:1', 'Fizik', 'Lab raporu'],
+    ['https://fcm.googleapis.com/fcm/send/1', 'h1:1', 'Fizik', 'Lab raporu'], ['https://fcm.googleapis.com/fcm/send/2', 'h1:1', 'Fizik', 'Lab raporu'],
   ]);
   assert.deepEqual((await depo.get('olaylar')).map((o) => o.id), ['h2:2']);
   assert.ok(depo.alarmZamani > simdi + 500_000);
@@ -81,7 +81,7 @@ test('alarm: vakti gelen olay her aboneliğe bir kez gider, sonraki için alarm 
 test('çok geç kalmış olay atlanır; 410 yanıtı aboneliği düşürür ve bilgisayara haber verir', async () => {
   const { role, depo, gonderilen, yanitlar, pc } = kur();
   await role.pushAnahtari();
-  yanitlar.set('https://push.example.net/s/2', 410);
+  yanitlar.set('https://fcm.googleapis.com/fcm/send/2', 410);
   const simdi = Date.now();
   await role.pushProgrami({
     t: 'pp', a: [abone(1), abone(2)],
@@ -89,14 +89,14 @@ test('çok geç kalmış olay atlanır; 410 yanıtı aboneliği düşürür ve b
   });
   await role.alarm();
   assert.deepEqual(gonderilen.map((g) => g.yuk.id), ['yeni', 'yeni']); // eski hiç gönderilmedi
-  assert.deepEqual((await depo.get('abonelikler')).map((a) => a.u), ['https://push.example.net/s/1']);
-  assert.deepEqual(pc.giden.map((g) => JSON.parse(g)), [{ t: 'pd', e: 'https://push.example.net/s/2' }]);
+  assert.deepEqual((await depo.get('abonelikler')).map((a) => a.u), ['https://fcm.googleapis.com/fcm/send/1']);
+  assert.deepEqual(pc.giden.map((g) => JSON.parse(g)), [{ t: 'pd', e: 'https://fcm.googleapis.com/fcm/send/2' }]);
 });
 
 test('geçici hata (503) bir kez yeniden denenir; ağ hatası da', async () => {
   const { role, gonderilen, yanitlar } = kur();
   await role.pushAnahtari();
-  yanitlar.set('https://push.example.net/s/1', 503);
+  yanitlar.set('https://fcm.googleapis.com/fcm/send/1', 503);
   await role.pushProgrami({ t: 'pp', a: [abone(1)], o: [{ id: 'h:1', z: Date.now() - 100, b: 'B', g: 'G' }] });
   await role.alarm();
   assert.equal(gonderilen.length, 2);
@@ -107,4 +107,24 @@ test('röle push programını WebSocket çerçevesinden de alır (mesaj → push
   await role.mesaj(null, JSON.stringify({ t: 'pp', a: [abone(1)], o: [{ id: 'k', z: Date.now() + 10_000, b: 'B', g: 'G' }] }));
   assert.equal((await depo.get('abonelikler')).length, 1);
   assert.ok(depo.alarmZamani);
+});
+
+test('push adresi: yalnız bilinen servisler, ana makine adı URL ayrıştırıcısından', async () => {
+  const { pushAdresiGecerli } = await import('../src/role.js');
+  for (const iyi of ['https://fcm.googleapis.com/fcm/send/abc', 'https://updates.push.services.mozilla.com/wpush/v2/x',
+    'https://web.push.apple.com/Q', 'https://wns2-par02p.notify.windows.com/w/?token=abc']) {
+    assert.equal(pushAdresiGecerli(iyi), true, iyi);
+  }
+  for (const kotu of ['http://fcm.googleapis.com/x', 'https://evil.example.com#.googleapis.com/x',
+    'https://evil.example.com?.push.apple.com/x', 'https://evil.example.com\\.push.apple.com/x',
+    'https://fcm.googleapis.com@evil.example.com/x', 'https://user@fcm.googleapis.com/x', 'https://fcm.googleapis.com:8443/x',
+    'https://storage.googleapis.com/bucket/x', 'https://fcm.googleapis.com.evil.example/x', 'https://127.0.0.1/x', 'ftp://fcm.googleapis.com/x', 'x']) {
+    assert.equal(pushAdresiGecerli(kotu), false, kotu);
+  }
+});
+
+test('röle, bilgisayardan gelen programdaki sahte push adreslerini saklamaz', async () => {
+  const { role, depo } = kur();
+  await role.pushProgrami({ a: [abone(1), { u: 'https://evil.example.com#.googleapis.com/x', p: 'P', a: 'A', c: 'z' }], o: [] });
+  assert.deepEqual((await depo.get('abonelikler')).map((a) => a.c), ['c1']);
 });

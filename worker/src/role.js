@@ -30,6 +30,17 @@ export const PUSH_AZAMI_OLAY = 400;
 export const PUSH_GECIKME_MS = 15 * 60_000; // bundan fazla geçmiş olay atlanır (röle uzun süre ulaşılamamıştır)
 const PUSH_ALT_ISTEK = 40; // Workers Free: bir çağrıda en çok 50 alt istek
 const PUSH_ATES_KAYDI = 300; // gönderilmiş olay kimlikleri: bilgisayar programı yeniden yollayınca aynı bildirim ikinci kez gitmesin
+// Push adresi yalnız bilinen servislere gidebilir: ana makine adı URL ayrıştırıcısından alınır (PC'deki denetimle aynı kural).
+const PUSH_TAM = new Set(['fcm.googleapis.com']);
+const PUSH_ALT = ['.push.services.mozilla.com', '.push.apple.com', '.notify.windows.com'];
+export function pushAdresiGecerli(adres) {
+  let u;
+  try { u = new URL(adres); } catch { return false; }
+  if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443') || u.hash) return false;
+  if (/[\s\\]/.test(adres) || adres.length > 700) return false;
+  const konak = u.hostname.toLowerCase();
+  return PUSH_TAM.has(konak) || PUSH_ALT.some((s) => konak.endsWith(s));
+}
 const ILETILEN_ISTEK = new Set([
   'accept', 'authorization', 'content-type', 'content-length', 'origin', 'range', 'if-range',
   'x-tezgah', 'x-dosya-adi', 'x-sure', 'x-islem',
@@ -212,7 +223,7 @@ export class Role {
    */
   async pushProgrami(m) {
     const abonelikler = (Array.isArray(m.a) ? m.a : []).slice(0, PUSH_AZAMI_ABONE).filter((x) => x
-      && typeof x.u === 'string' && /^https:\/\/[^\s]{1,600}$/.test(x.u) && typeof x.p === 'string' && typeof x.a === 'string')
+      && typeof x.u === 'string' && pushAdresiGecerli(x.u) && typeof x.p === 'string' && typeof x.a === 'string')
       .map((x) => ({ u: x.u, p: x.p, a: x.a, c: String(x.c || '').slice(0, 16) }));
     const olaylar = (Array.isArray(m.o) ? m.o : []).slice(0, PUSH_AZAMI_OLAY).filter((x) => x
       && typeof x.id === 'string' && x.id.length <= 64 && Number.isFinite(x.z))
