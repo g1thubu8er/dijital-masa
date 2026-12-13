@@ -5,10 +5,15 @@
 
 import { api } from '../api.js';
 import { uzakMi } from '../uzak.js';
-import { altyaziOzeti, dinle, evetHayir, konus, okumaVar, okunacak, sesCal, tanimaVar } from './ses.js';
+import { coz, sade } from './komutlar.js';
+import { altyaziOzeti, dinle, evetHayir, konus, okumaVar, okunacak, sesCal, tanimaVar, uyanikDinle } from './ses.js';
+import { yurut } from './yurut.js';
 
 const KAYIT = 'tezgah:asistan';
 const MODEL_ANAHTARI = 'tezgah:asistan-model';
+const UYANIK_ANAHTARI = 'tezgah:asistan-uyanik';
+// Sık söylenen kısa cümleler önceden üretilip bellekte tutulur: anında çalınır (sunucu sesi ~2 sn sürer)
+const HAZIR_CUMLELER = ['Dinliyorum.', 'Tamam.', 'Hazır. Çek de.', 'Hangi kart?', 'Ne yazayım?', 'Ana ekran.', 'Takvim.', 'Bulamadım.'];
 const YOKLAMA_MS = 700;
 const EN_COK_HATA = 6; // üst üste yoklama hatası: bilgisayar kapanmış sayılır
 const SAKLANAN = 30;
@@ -39,6 +44,7 @@ const s = {
   isteHata: false,
   sonCevap: '',
   sesVar: false,
+  uyanik: localStorage.getItem(UYANIK_ANAHTARI) === '1', // "Masa" deyince uyan
 };
 let zamanlayici = null;
 let altyaziZamani = null;
@@ -53,6 +59,7 @@ const seviye = (v) => seviyeAboneleri.forEach((f) => f(v));
 function ayarla(durum) {
   s.durum = durum;
   bildir();
+  uyanikGuncelle();
 }
 
 function altyaziYaz(metin, kalici = false) {
@@ -85,6 +92,34 @@ function tazele() { // asistan veriyi değiştirdi: önbellekteki listeler eskim
 // ------------------------------------------------------------------- ses
 function sesiKes() {
   if (konusmayiKes) { konusmayiKes(); konusmayiKes = null; }
+  if (bekleyenSoz) { const f = bekleyenSoz; bekleyenSoz = null; f(); } // bekleyen akış takılmasın
+}
+
+const sesOnbellegi = new Map(); // kısa sabit cümle -> Blob
+let bekleyenSoz = null;
+
+/** Sunucu sesi (kısa sabit cümleler bellekten). */
+async function sesAl(metin) {
+  if (sesOnbellegi.has(metin)) return sesOnbellegi.get(metin);
+  const blob = await api.asistanSes(metin);
+  if (HAZIR_CUMLELER.includes(metin)) sesOnbellegi.set(metin, blob);
+  return blob;
+}
+
+async function hazirCumleleriYukle() {
+  if (!s.sesVar) return;
+  for (const c of HAZIR_CUMLELER) {
+    if (!s.uyanik) return;
+    try { await sesAl(c); } catch { return; }
+  }
+}
+
+/** Metni okur; bitince (ya da kesilince) çözülür. Akışlar (yerel komut, soru) bunu bekler. */
+function soyle(metin) {
+  return new Promise((coz_) => {
+    bekleyenSoz = coz_;
+    oku(metin, () => { bekleyenSoz = null; coz_(); });
+  });
 }
 
 /** Metni okur: önce sunucudaki Türkçe Piper sesi; olmazsa/çalmazsa tarayıcı sesi; o da yoksa sessiz geçer. */
@@ -106,7 +141,7 @@ function oku(metin, sonra = () => {}) {
     tarayici = konus(metin, { seviye, bitti });
   };
   if (!s.sesVar) { tarayiciSesi(); return; }
-  api.asistanSes(metin)
+  sesAl(metin)
     .then((blob) => {
       if (kesildi) return undefined;
       calan = sesCal(blob, seviye);
@@ -133,11 +168,8 @@ function sesliOnay(m) {
   });
 }
 
-/** Küreye dokunma: dinlemeyi başlatır / bitirir, konuşmayı keser; tanıma yoksa paneli açar. */
-function dinleDegistir() {
-  if (s.durum === 'konusuyor') { sesiKes(); ayarla('bosta'); return; }
-  if (s.durum === 'dinliyor') { dinleyici?.durdur(); return; }
-  if (s.durum !== 'bosta' || !tanimaVar) { panelAc(); return; }
+/** Bir komut dinler ("Dinliyorum" sonrası ya da küreye dokununca); metin gelince işler. */
+function komutDinle() {
   ayarla('dinliyor');
   altyaziYaz('Dinliyorum…', true);
   dinleyici = dinle({
@@ -151,6 +183,77 @@ function dinleDegistir() {
     },
   });
 }
+
+/** Tek cümle dinler; metin ya da (sessizlikte) null döner. Akış içinde soru sormak için. */
+function dinleTek() {
+  return new Promise((coz_) => {
+    ayarla('dinliyor');
+    dinleyici = dinle({
+      seviye,
+      bitti: (metin) => { dinleyici = null; coz_(metin); },
+      hata: () => { dinleyici = null; coz_(null); },
+    });
+  });
+}
+
+async function sor(soru) {
+  await soyle(soru);
+  return dinleTek();
+}
+
+/** Küreye dokunma: dinlemeyi başlatır / bitirir, konuşmayı keser; tanıma yoksa paneli açar. */
+function dinleDegistir() {
+  if (s.durum === 'konusuyor') { sesiKes(); ayarla('bosta'); return; }
+  if (s.durum === 'dinliyor') { dinleyici?.durdur(); return; }
+  if (s.durum !== 'bosta' || !tanimaVar) { panelAc(); return; }
+  komutDinle();
+}
+
+// ------------------------------------------------------------- uyandırma sözü ("Masa")
+let uyanikDenetim = null;
+
+function uyanikGuncelle() {
+  const olmali = s.uyanik && tanimaVar && s.durum === 'bosta' && !document.hidden;
+  if (olmali && !uyanikDenetim) {
+    uyanikDenetim = uyanikDinle({
+      tetik: () => { seviye(0.6); },
+      uyan: (kalan) => uyandi(kalan),
+      hata: (mesaj) => { uyanikKapat(); hataGoster(mesaj); panelAc(); },
+    });
+  } else if (!olmali && uyanikDenetim) {
+    uyanikDenetim.durdur();
+    uyanikDenetim = null;
+  }
+}
+
+async function uyandi(kalan) {
+  uyanikDenetim?.durdur();
+  uyanikDenetim = null;
+  ayarla('dinliyor'); // küre canlanır; uyanikGuncelle dinleyiciyi kapalı tutar
+  if (kalan) { gonder(kalan, { sesli: true }); return; }
+  await soyle('Dinliyorum.');
+  komutDinle();
+}
+
+function uyanikKapat() {
+  s.uyanik = false;
+  localStorage.setItem(UYANIK_ANAHTARI, '0');
+  uyanikGuncelle();
+  bildir();
+}
+
+async function uyanikDegistir() {
+  if (s.uyanik) { uyanikKapat(); return; }
+  if (!tanimaVar) { hataGoster('Bu tarayıcıda ses tanıma yok (Chrome gerekir).'); panelAc(); return; }
+  s.uyanik = true;
+  localStorage.setItem(UYANIK_ANAHTARI, '1');
+  bildir();
+  hazirCumleleriYukle();
+  await soyle('Dinlemedeyim. Masa de.');
+  ayarla('bosta');
+}
+
+document.addEventListener('visibilitychange', uyanikGuncelle);
 
 // ------------------------------------------------------------------ iş
 function hataGoster(mesaj) {
@@ -236,6 +339,7 @@ async function yokla() {
 }
 
 async function gonder(metin, { sesli = false } = {}) {
+  if (await yerelDene(metin, sesli)) return;
   ekle({ tur: 'k', m: metin });
   s.sesli = sesli;
   s.sonCevap = '';
@@ -253,6 +357,47 @@ async function gonder(metin, { sesli = false } = {}) {
     s.panelAcik = true;
     ayarla('bosta');
   }
+}
+
+// ------------------------------------------------- hızlı (modelsiz) komutlar
+async function baglamAl() {
+  const v = await api.klasorler();
+  const adaylar = [
+    ...(v.gruplar || []).map((g) => ({ tur: 'grup', id: g.id, ad: g.ad })),
+    ...v.klasorler.map((k) => ({ tur: 'klasor', id: k.id, ad: k.ad, grup: k.grup || null })),
+  ];
+  return { adaylar, mevcut: { klasor: (location.hash.match(/\/k\/([0-9a-f]{8})/) || [])[1] || null } };
+}
+
+/** Komut yerelde çözülürse yürütür (true); aksi hâlde false (metin asistan modeline gider). */
+async function yerelDene(metin, sesli) {
+  let baglam;
+  try { baglam = await baglamAl(); } catch { return false; }
+  const niyet = coz(metin, baglam);
+  if (!niyet) return false;
+  // yazıyla verilen eksik komutta soru sorulamaz: model halletsin
+  const eksik = (niyet.tur === 'not' && (!niyet.hedef || !niyet.icerik)) || (niyet.tur === 'foto' && !niyet.hedef) || (niyet.tur === 'ac' && !niyet.hedef);
+  if (eksik && !sesli) return false;
+  s.sesli = sesli;
+  s.isteHata = false;
+  ayarla('dusunuyor');
+  let sonuc = null;
+  try {
+    sonuc = await yurut(niyet, {
+      soyle: sesli ? soyle : () => Promise.resolve(),
+      sor: sesli ? sor : async () => null,
+      dinle: dinleTek, sade, adaylar: baglam.adaylar, yenile: tazele,
+    });
+  } catch (h) {
+    hataGoster(h.message);
+    panelAc();
+  }
+  s.sesli = false;
+  if (!sonuc) { ayarla('bosta'); return niyet.tur === 'not' || niyet.tur === 'foto'; }
+  ekle({ tur: 'k', m: metin });
+  ekle({ tur: 'arac', ad: 'hizli', ozet: sonuc.ozet, durum: 'ok', gunluk: null, geriAlindi: false });
+  ayarla('bosta');
+  return true;
 }
 
 async function durdur() {
@@ -293,6 +438,8 @@ async function durumuYenile() {
     s.hazir = d.hazir;
     s.kalan = d.kalan;
     s.sesVar = Boolean(d.ses);
+    if (s.uyanik) hazirCumleleriYukle();
+    uyanikGuncelle();
     if (!d.hazir && !s.mesajlar.some((m) => m.yok)) ekle({ tur: 'hata', m: 'Claude Code bu bilgisayarda bulunamadı.', yok: true });
     if (d.calisan && !s.isId) { // sayfa yenilendi ya da başka cihazdan başlamış bir iş var: kaldığı yerden izle
       s.isId = d.calisan;
@@ -319,6 +466,7 @@ export const asistan = {
   modelSec: (model) => { s.model = model === 'guclu' ? 'guclu' : 'hizli'; localStorage.setItem(MODEL_ANAHTARI, s.model); bildir(); },
   yaz: (metin) => gonder(metin, { sesli: false }),
   dinleDegistir,
+  uyanikDegistir,
   durdur,
   onayVer,
   geriAl,

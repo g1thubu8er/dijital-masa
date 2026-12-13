@@ -10,6 +10,7 @@ const DURUMLAR = {
   dusunuyor: { hiz: 1.9, genlik: 0.26, parlak: 0.9, halka: 1 },
   konusuyor: { hiz: 0.8, genlik: 0.3, parlak: 0.98, halka: 0 },
   onay: { hiz: 0.5, genlik: 0.16, parlak: 0.8, halka: 0.55 },
+  uyanik: { hiz: 0.5, genlik: 0.24, parlak: 0.9, halka: 0.22 }, // "Masa" bekliyor: bir tık canlı, ince halka
 };
 
 // Işık kütleleri: [yörünge x-hızı, y-hızı, faz, yarıçap (kürenin payı), gri tonu, saydamlık]

@@ -64,8 +64,7 @@
 }
 
 .as-yan[hidden] {
-  display: grid; /* yer kalsın: küre ortada durur */
-  visibility: hidden;
+  display: none;
 }
 
 /* Konuşma küre altında yazılmaz; ekran okuyucular için görünmez durum metni. */
@@ -409,7 +408,8 @@
   top: calc(50% - 40px);
 }
 
-.as-sahne-kucuk .as-durdur {
+.as-sahne-kucuk .as-durdur,
+.as-sahne-kucuk .as-uyan {
   top: calc(50% + 4px);
 }
 
@@ -459,5 +459,49 @@
   .as-kure {
     animation: none;
     transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------ kamera */
+.kamera {
+  position: fixed;
+  inset: 0;
+  z-index: var(--katman-isik);
+  display: flex;
+  flex-direction: column;
+  gap: var(--b3);
+  padding: var(--b4);
+  background: #000;
+  color: #fff;
+}
+
+.kamera-ust {
+  font-size: var(--t-sm);
+  text-align: center;
+}
+
+.kamera-video {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+  border-radius: var(--r-lg);
+  background: #0a0a0a;
+}
+
+.kamera-alt {
+  display: flex;
+  justify-content: center;
+  gap: var(--b3);
+  margin-bottom: var(--b8); /* altta çıkan bildirim düğmeleri örtmesin */
+}
+
+.kamera-flas {
+  animation: kamera-flas 260ms var(--egri-cikis);
+}
+
+@keyframes kamera-flas {
+  from {
+    background: #fff;
   }
 }

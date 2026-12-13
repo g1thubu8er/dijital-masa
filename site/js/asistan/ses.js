@@ -1,6 +1,8 @@
 // Ses: tarayıcının konuşma tanıma (STT) ve okuma (TTS) özellikleri. Tanıma Chrome'da sesi Google'ın servisine
 // gönderir (internet gerekir); okuma cihazda yapılır. Tarayıcıda yoksa asistan yazıyla çalışır.
 
+import { uyandirmaCoz } from './komutlar.js';
+
 const Tanima = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const tanimaVar = Boolean(Tanima);
 export const okumaVar = 'speechSynthesis' in window;
@@ -161,4 +163,75 @@ export function sesCal(blob, seviye = () => {}) {
     ses.play().catch((h) => { temizle(); red(h); });
   });
   return { bitti, kes: () => { temizle(); } };
+}
+
+const SOZ_BEKLEME_MS = 650; // yalnız "masa" duyulduysa devamı beklenir; susulduysa uyanılır
+const YENIDEN_MS = 250;
+
+/**
+ * Uyandırma sözü ("Masa") dinleyicisi: sürekli tanıma; yalnız "Masa…" ile başlayan cümleler işlenir, gerisi
+ * atılır ve saklanmaz (yine de ses tanıma servisine gider). uyan(kalan): "Masa, X" → kalan = "X", yalnız "Masa" → ''.
+ * tetik(): "masa" duyulur duyulmaz (küre hemen canlansın). hata(mesaj): izin yok gibi kalıcı sorunlar (dinleme durur).
+ * Chrome oturumları periyodik kapatır; kendiliğinden yeniden başlatılır. durdur() kesin bırakır.
+ */
+export function uyanikDinle({ uyan, tetik = () => {}, hata = () => {} }) {
+  let calisiyor = true;
+  let t = null;
+  let aday = null;
+  let islenen = -1;
+  let zorlanma = 0;
+  let yeniden = null;
+
+  function baslat() {
+    if (!calisiyor) return;
+    t = new Tanima();
+    t.lang = 'tr-TR';
+    t.continuous = true;
+    t.interimResults = true;
+    islenen = -1;
+    t.onresult = (olay) => {
+      zorlanma = 0;
+      for (let i = olay.resultIndex; i < olay.results.length; i += 1) {
+        if (i <= islenen) continue;
+        const kalan = uyandirmaCoz(olay.results[i][0].transcript);
+        if (kalan === null) continue;
+        if (olay.results[i].isFinal) {
+          islenen = i;
+          clearTimeout(aday);
+          uyan(kalan);
+          return;
+        }
+        tetik();
+        clearTimeout(aday);
+        if (!kalan) aday = setTimeout(() => { islenen = i; uyan(''); }, SOZ_BEKLEME_MS);
+      }
+    };
+    t.onerror = (olay) => {
+      if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(olay.error)) {
+        calisiyor = false;
+        hata(HATALAR[olay.error] || 'Mikrofon kullanılamıyor.');
+      } else if (olay.error === 'network') {
+        zorlanma += 1;
+      }
+    };
+    t.onend = () => {
+      clearTimeout(aday);
+      if (!calisiyor) return;
+      yeniden = setTimeout(baslat, YENIDEN_MS + Math.min(zorlanma, 6) * 1500); // ağ yoksa yavaşla
+    };
+    try {
+      t.start();
+    } catch {
+      yeniden = setTimeout(baslat, 1000);
+    }
+  }
+  baslat();
+  return {
+    durdur() {
+      calisiyor = false;
+      clearTimeout(aday);
+      clearTimeout(yeniden);
+      try { t?.abort(); } catch { /* zaten durmuş */ }
+    },
+  };
 }

@@ -32,8 +32,10 @@ export function asistanArayuzu({ kucuk = false } = {}) {
   const altyazi = el('p', { class: 'as-durum-oku', 'aria-live': 'polite' });
   const sohbetDugme = ikonDugme('sohbet', 'Sohbet panelini aç', () => asistan.panelDegistir(), { class: 'ikon-dugme as-yan' });
   const durdurDugme = ikonDugme('dur', 'Durdur', () => asistan.durdur(), { class: 'ikon-dugme as-yan as-durdur' });
+  // "Masa" deyince uyan: sürekli dinleme (ses tanıma servisine akar); açık/kapalı durumu hatırlanır
+  const uyanDugme = ikonDugme('mikrofon', 'Masa diyerek çağır: kapalı', () => asistan.uyanikDegistir(), { class: 'ikon-dugme as-yan as-uyan', 'aria-pressed': 'false' });
   const sahne = el('section', { class: kucuk ? 'as-sahne as-sahne-kucuk' : 'as-sahne', 'aria-label': 'Asistan' },
-    el('div', { class: 'as-satir' }, sohbetDugme, kureDugme, durdurDugme), altyazi);
+    el('div', { class: 'as-satir' }, sohbetDugme, kureDugme, durdurDugme, uyanDugme), altyazi);
 
   // ------------------------------------------------------------------ panel
   const secici = el('select', { class: 'girdi as-model', 'aria-label': 'Model' },
@@ -124,11 +126,16 @@ export function asistanArayuzu({ kucuk = false } = {}) {
 
   let acikGoruldu = false;
   function ciz() {
-    orb.durum(s.durum);
+    orb.durum(s.durum === 'bosta' && s.uyanik ? 'uyanik' : s.durum);
     const mesgul = s.durum !== 'bosta';
     altyazi.textContent = s.altyazi || DURUM_YAZISI[s.durum] || (asistan.tanimaVar ? 'Dokun ve konuş' : 'Dokun ve yaz');
     sahne.dataset.durum = s.durum;
     durdurDugme.hidden = !mesgul;
+    uyanDugme.hidden = mesgul || !asistan.tanimaVar;
+    uyanDugme.setAttribute('aria-pressed', String(s.uyanik));
+    uyanDugme.title = s.uyanik ? 'Masa diyerek çağır: açık (kapatmak için dokun)' : 'Masa diyerek çağır: kapalı (açmak için dokun)';
+    uyanDugme.setAttribute('aria-label', uyanDugme.title);
+    uyanDugme.classList.toggle('as-yan-acik', s.uyanik);
     sohbetDugme.setAttribute('aria-expanded', String(s.panelAcik));
     sohbetDugme.classList.toggle('as-yan-acik', s.panelAcik);
     panel.hidden = !s.panelAcik;
