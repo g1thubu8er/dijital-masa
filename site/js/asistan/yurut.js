@@ -35,8 +35,7 @@ export async function yurut(niyet, araclar) {
     case 'iptal':
       return { ozet: 'Vazgeçildi' };
     case 'ac': {
-      let hedef = niyet.hedef;
-      if (!hedef) hedef = await belirsizSec(niyet.belirsiz, araclar);
+      const hedef = await hedefIste(niyet, araclar);
       if (!hedef) return null;
       git(hedef.tur === 'grup' ? `#/g/${hedef.id}` : klasorAdresi(hedef, niyet.bolum));
       await soyle(`${hedef.ad}.`);

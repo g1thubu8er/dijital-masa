@@ -44,7 +44,7 @@ const s = {
   isteHata: false,
   sonCevap: '',
   sesVar: false,
-  uyanik: localStorage.getItem(UYANIK_ANAHTARI) === '1', // "Masa" deyince uyan
+  uyanik: localStorage.getItem(UYANIK_ANAHTARI) !== '0', // "Masa" deyince uyan: varsayılan AÇIK, düğmeyle kapatılırsa hatırlanır
 };
 let zamanlayici = null;
 let altyaziZamani = null;

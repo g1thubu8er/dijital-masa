@@ -23,6 +23,7 @@ import { temaSinifi, zeminRengi } from './tema.js';
 import { baglanGoster } from './gorunumler/baglan.js';
 import { anahtar, uzakMi } from './uzak.js';
 import { kuyrukHazirla } from './kuyruk.js';
+import { asistan } from './asistan/cekirdek.js';
 import { yuzenAyarla } from './asistan/yuzen.js';
 import { esitlemeyiBaslat } from './esitle.js';
 import { esitlemeDurumunuKur } from './esitleme-durumu.js';
@@ -126,8 +127,11 @@ function acilamadi(hata) {
 /** Telefondan açılmış ama henüz eşleşmemiş: önce bağlanma ekranı. */
 const eslesmeBekliyor = () => uzakMi() && !anahtar();
 
+let asistanBasladi = false;
+
 async function rotaDegisti() {
   if (eslesmeBekliyor()) return;
+  if (!asistanBasladi) { asistanBasladi = true; asistan.durumuYenile(); } // açılıştan itibaren "Masa" dinlensin (hangi ekranda olursa olsun)
   if (mesgul) {
     bekleyen = true;
     return;

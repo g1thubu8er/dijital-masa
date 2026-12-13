@@ -12,7 +12,7 @@ export const sade = (m) => sadeUz(m).replace(/\s+/g, ' ').trim();
 const SAYI = { 1: ['bir'], 2: ['iki'], 3: ['uc'], 4: ['dort'], 5: ['bes'] };
 const BOLUMLER = [
   ['konular', /\bkonu/], ['notlar', /\bnot(lar)?/], ['hatirlatma', /hatirlat/], ['pdf', /\bpdf/],
-  ['gorsel', /\b(gorsel|resim|fotograf)/], ['ses', /\bses\b|\bses kayit/], ['dosya', /\bdosya/],
+  ['gorsel', /\b(gorsel|resim|fotograf)/], ['ses', /\bses\b|\bsesler|\bses kayit/], ['dosya', /\bdosya/],
 ];
 const HEDEF_SOZU = /\b(kart|klasor|ders|proje|grup|cekmece)\w*/;
 
@@ -55,7 +55,7 @@ export function hedefBul(metin, adaylar, tur = null) {
   return { durum: 'yok' };
 }
 
-const ACMA = /\b(ac|acar|acin|git|gir|girelim|goster|gecer|gec|goruntule|listele)\w*\b/;
+const ACMA = /\b(ac|acar|acin|git|gir|girelim|goster|gecer|gec|goruntule|listele|bak|bakalim)\w*\b/;
 const NOT_FIILI = /\bnot\w*\s+(al|alir|alin|ekle|ekler|yaz|yazar|yazin|kaydet|kaydeder|olustur|tut)\w*/;
 
 /**
@@ -78,7 +78,7 @@ export function coz(metin, baglam) {
   // ---- not ekleme: "<kart> kartına not al: …" / "not al <kart> kartına: …" / "<kart> kartına yaz: …"
   const fiil = u.match(NOT_FIILI);
   const kisa = u.match(/^(.*?\b(?:kart|klasor|ders|proje)\w*)\s+(?:a\s+|e\s+)?(?:su(?:nu)?\s+|bunu\s+)?(yaz|ekle|kaydet)\w*/);
-  if (fiil || (kisa && !ACMA.test(u.slice(0, kisa[1].length)))) {
+  if (fiil || (kisa && !ACMA.test(u.slice(0, kisa[1].length)) && !/\b(fotograf|foto|resim|gorsel|kamera)\w*/.test(u.slice(0, kisa[1].length)))) {
     let onceki;
     let sonra;
     if (fiil) {
@@ -107,8 +107,11 @@ export function coz(metin, baglam) {
     return { tur: 'not', hedef: secilen, icerik: sonra.trim() || null, gevsek: hedef.gevsek === true };
   }
 
-  // ---- fotoğraf: "kamerayı aç", "Devre Teorisi kartına fotoğraf çek"
-  if (/\b(kamera|fotograf|foto|resim|gorsel)\w*/.test(n) && /\b(cek|cekelim|ac|kaydet|al|cekiyim)\w*\b/.test(n)) {
+  // ---- fotoğraf: "kamerayı aç", "Devre Teorisi kartına fotoğraf çek", "görseli karta kaydet"
+  // ("görselleri aç/göster/gir" bölüm gezinmesidir, kamera değil)
+  const kameraSozu = /\bkamera\w*/.test(n);
+  const fotoSozu = /\b(fotograf|foto|resim|gorsel)\w*/.test(n);
+  if ((kameraSozu && /\b(ac|cek|cekelim|kaydet|al|cekiyim|cekeyim)\w*\b/.test(n)) || (fotoSozu && /\b(cek|cekelim|cekeyim|kaydet|al)\w*\b/.test(n))) {
     const h = hedefBul(m, adaylar, 'klasor');
     return { tur: 'foto', hedef: h.durum === 'tamam' ? h.aday : mevcutKlasor, belirsiz: h.durum === 'belirsiz' ? h.adaylar : null, gevsek: h.gevsek === true };
   }
@@ -116,7 +119,11 @@ export function coz(metin, baglam) {
   // ---- gezinme: "İFTAM grubuna gir", "Devre Teorisi kartını aç", "Devre Teorisi notlarını göster"
   const grupIstegi = /\b(grup|cekmece)\w*/.test(n);
   const h = hedefBul(m, adaylar, grupIstegi ? 'grup' : null);
-  if (h.durum === 'yok') return null;
+  if (h.durum === 'yok') {
+    // kart adı yok ama bölüm var: "görsellere gir", "notlara gir", "dosyalara gir" → açık olan kartın bölümü
+    const bolumAdi = ACMA.test(u) ? (BOLUMLER.find(([, re]) => re.test(n)) || [null])[0] : null;
+    return bolumAdi ? { tur: 'ac', hedef: mevcutKlasor, bolum: bolumAdi } : null;
+  }
   const kelime = n.split(' ').length;
   if (!ACMA.test(u) && kelime > 4) return null; // açma fiili yok ve uzun cümle: gezinme değil, modele bırak
   if (h.durum === 'belirsiz') return { tur: 'ac', hedef: null, belirsiz: h.adaylar, bolum: null };
