@@ -5,6 +5,7 @@ import { uyandirmaCoz } from './komutlar.js';
 
 const Tanima = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const tanimaVar = Boolean(Tanima);
+export const kayitVar = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 export const okumaVar = 'speechSynthesis' in window;
 
 const HATALAR = {
@@ -232,6 +233,136 @@ export function uyanikDinle({ uyan, tetik = () => {}, hata = () => {} }) {
       clearTimeout(aday);
       clearTimeout(yeniden);
       try { t?.abort(); } catch { /* zaten durmuş */ }
+    },
+  };
+}
+
+function kayitTuru() {
+  for (const t of ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/mp4']) {
+    if (window.MediaRecorder?.isTypeSupported(t)) return t;
+  }
+  return '';
+}
+
+/**
+ * Yüksek doğruluklu yerel Whisper dinleyici (VAD + MediaRecorder):
+ * Konuşma başlayınca ses şiddetini küreye aktarır; konuşma bitip `sessizlikMs` sessizlik olunca
+ * kaydı durdurur, `cozFn(blob)` (sunucudaki faster-whisper) ile metne çevirir.
+ * `bekleMs` boyunca hiç konuşma başlamazsa sessizce hata('') ile kapanır.
+ */
+export function kaydetVeCoz({
+  cozFn, seviye = () => {}, ara = () => {}, bitti, hata,
+  bekleMs = 20_000, sessizlikMs = 1150, azamiMs = 25_000,
+}) {
+  let bittiMi = false;
+  let iptalMi = false;
+  let akis = null;
+  let kaydedici = null;
+  let sesCtx = null;
+  let kare = null;
+  let parcalar = [];
+  let konustu = false;
+  let baslangic = 0;
+  let konusmaBasi = 0;
+  let sonSes = 0;
+  let tabanToplam = 0;
+  let tabanSayi = 0;
+
+  const temizle = () => {
+    cancelAnimationFrame(kare);
+    akis?.getTracks().forEach((t) => t.stop());
+    sesCtx?.close().catch(() => {});
+    akis = null;
+    sesCtx = null;
+    seviye(0);
+  };
+
+  const sonlandir = (fn) => {
+    if (bittiMi) return;
+    bittiMi = true;
+    temizle();
+    if (!iptalMi) fn();
+  };
+
+  const kaydiDurdur = () => {
+    if (!kaydedici || kaydedici.state === 'inactive') return;
+    try { kaydedici.stop(); } catch { sonlandir(() => hata('')); }
+  };
+
+  navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  }).then((stream) => {
+    if (iptalMi || bittiMi) { stream.getTracks().forEach((t) => t.stop()); return; }
+    akis = stream;
+    const tur = kayitTuru();
+    kaydedici = new MediaRecorder(stream, tur ? { mimeType: tur } : undefined);
+    kaydedici.ondataavailable = (o) => { if (o.data.size) parcalar.push(o.data); };
+    kaydedici.onstop = async () => {
+      temizle();
+      if (iptalMi || bittiMi) return;
+      if (!konustu || !parcalar.length) { sonlandir(() => hata('')); return; }
+      const blob = new Blob(parcalar, { type: kaydedici.mimeType || 'audio/webm' });
+      ara('Çözülüyor…');
+      try {
+        const metin = await cozFn(blob);
+        sonlandir(() => (metin ? bitti(metin) : hata('')));
+      } catch (h) {
+        sonlandir(() => hata(h?.message || 'Ses çözülemedi.'));
+      }
+    };
+    kaydedici.start(250);
+    baslangic = performance.now();
+    sesCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const analiz = sesCtx.createAnalyser();
+    analiz.fftSize = 1024;
+    sesCtx.createMediaStreamSource(stream).connect(analiz);
+    const veri = new Float32Array(analiz.fftSize);
+
+    const adim = () => {
+      if (bittiMi || iptalMi || !sesCtx) return;
+      analiz.getFloatTimeDomainData(veri);
+      let top = 0;
+      for (let i = 0; i < veri.length; i += 1) top += veri[i] * veri[i];
+      const rms = Math.sqrt(top / veri.length);
+      const simdi = performance.now();
+      // İlk 250 ms ortam gürültü tabanını ölçer
+      if (simdi - baslangic < 250) {
+        tabanToplam += rms;
+        tabanSayi += 1;
+      }
+      const taban = tabanSayi ? tabanToplam / tabanSayi : 0.01;
+      const esik = Math.max(0.022, taban * 2.4);
+      seviye(Math.min(1, rms * 10));
+      if (rms > esik) {
+        if (!konustu) {
+          konustu = true;
+          konusmaBasi = simdi;
+          ara('Dinliyorum…');
+        }
+        sonSes = simdi;
+      }
+      if (!konustu && simdi - baslangic >= bekleMs) {
+        kaydiDurdur();
+        return;
+      }
+      if (konustu && (simdi - sonSes >= sessizlikMs || simdi - konusmaBasi >= azamiMs)) {
+        kaydiDurdur();
+        return;
+      }
+      kare = requestAnimationFrame(adim);
+    };
+    kare = requestAnimationFrame(adim);
+  }).catch((h) => {
+    sonlandir(() => hata(h?.name === 'NotAllowedError' ? HATALAR['not-allowed'] : 'Mikrofon açılamadı.'));
+  });
+
+  return {
+    durdur: () => { konustu = true; kaydiDurdur(); },
+    iptal: () => {
+      iptalMi = true;
+      if (kaydedici && kaydedici.state !== 'inactive') { try { kaydedici.stop(); } catch { /* */ } }
+      temizle();
+      bittiMi = true;
     },
   };
 }

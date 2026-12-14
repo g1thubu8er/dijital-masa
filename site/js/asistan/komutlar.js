@@ -16,13 +16,31 @@ const BOLUMLER = [
 ];
 const HEDEF_SOZU = /\b(kart|klasor|ders|proje|grup|cekmece)\w*/;
 
-/** İki sözcük aynı kök mü? (ek farkını yok sayar: "teorisi" ~ "teori", "bir" ~ "1"). */
+/** Levenshtein düzenleme mesafesi (ses tanıma bozulmaları için: miftam ~ iftam, devri ~ devre). */
+export function mesafe(a, b) {
+  if (a === b) return 0;
+  if (a.length < b.length) [a, b] = [b, a];
+  let once = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const simdiki = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      simdiki.push(Math.min(once[j] + 1, simdiki[j - 1] + 1, once[j - 1] + (a[i - 1] !== b[j - 1] ? 1 : 0)));
+    }
+    once = simdiki;
+  }
+  return once[b.length];
+}
+
+/** İki sözcük aynı kök ya da fonetik yakın mı? (ek farkı + 1-2 harf STT bozulması: "miftam" ~ "iftam", "bir" ~ "1"). */
 function esit(a, b) {
   if (a === b || (SAYI[b] || []).includes(a) || (SAYI[a] || []).includes(b)) return true;
   if (a.length < 4 || b.length < 4) return false;
   let i = 0;
   while (i < a.length && i < b.length && a[i] === b[i]) i += 1;
-  return i >= Math.max(4, Math.min(a.length, b.length) - 2);
+  if (i >= Math.max(4, Math.min(a.length, b.length) - 2)) return true;
+  // Fonetik / STT bozulması (ör. "miftam" -> "iftam", "iftar" -> "iftam", "devri" -> "devre")
+  const sinir = Math.min(a.length, b.length) >= 6 ? 2 : 1;
+  return Math.abs(a.length - b.length) <= 2 && mesafe(a, b) <= sinir;
 }
 
 /**
@@ -39,10 +57,21 @@ export function hedefBul(metin, adaylar, tur = null) {
       if (tur && aday.tur !== tur) continue;
       const zorunlu = sade(aday.ad).split(' ').filter((t) => t.length >= 3 && !/^\d+$/.test(t));
       if (!zorunlu.length) continue;
-      const eslesen = zorunlu.filter((t) => sozcukler.some((s) => esit(s, t)));
-      const tamam = eslesen.length === zorunlu.length;
-      if (gevsek ? !eslesen.some((t) => t.length >= 5) : !tamam) continue;
-      bulunan.push({ aday, puan: eslesen.join('').length - (tamam ? 0 : 0.5) });
+      let eslesen = 0;
+      let harfPuani = 0;
+      let guclu = false;
+      for (const t of zorunlu) {
+        const tam = sozcukler.find((s) => s === t || (SAYI[t] || []).includes(s) || (SAYI[s] || []).includes(t));
+        const yakin = tam ? null : sozcukler.find((s) => esit(s, t));
+        if (!tam && !yakin) continue;
+        eslesen += 1;
+        if (t.length >= 5) guclu = true;
+        // Tam eşleşme fonetik/bulanık eşleşmeden her zaman yüksek puan alır
+        harfPuani += tam ? t.length + 0.4 : Math.max(1, t.length - mesafe(yakin, t) * 0.6);
+      }
+      const tamam = eslesen === zorunlu.length;
+      if (gevsek ? !guclu : !tamam) continue;
+      bulunan.push({ aday, puan: harfPuani - (tamam ? 0 : 0.5) });
     }
     return bulunan.sort((x, y) => y.puan - x.puan);
   };
@@ -155,3 +184,39 @@ export const uyandirmaCoz = (metin) => {
   const e = String(metin || '').match(UYANDIRMA);
   return e ? e[1].trim() : null;
 };
+
+/** Sohbet kipini kibarca bitiren sözler ("teşekkürler", "bu kadar", "uyu", "tamam yeter"). */
+const KAPANIS = /^(tamam\s+(yeter|bu kadar|tesekkur\w*|sag\s*ol|kapat|bitti)|yeter(li)?|bu kadar|tesekkur\w*|sag\s*ol\w*|eyvallah|gorusuruz|uyu\w*|dinlemeyi birak|sessiz ol|kapat|iyi geceler|hosca kal)$/;
+/** Sürekli dinlemede yok sayılacak tek sözcüklü dolgu/gürültü. */
+const DOLGU = /^(hi+|hm+|hmm+|ee+|aa+|oo+|sey|yani|tamam|peki|dur|bir saniye|bi saniye|pardon|efendim|alo|ha|ya|of|eh|hmm|tamamdir|ok|okey|evet|hayir)$/;
+/** Dijital Masa, ders/proje çalışması ya da asistan etkileşimiyle ilgili alan/eylem sözcükleri. */
+const ALAKA = new RegExp(
+  '\\b('
+  + 'not\\w*|konu\\w*|hatirlat\\w*|takvim\\w*|sinav\\w*|vize\\w*|final\\w*|odev\\w*|teslim\\w*|'
+  + 'odak\\w*|pdf\\w*|slayt\\w*|kitap\\w*|gorsel\\w*|resim\\w*|foto\\w*|kamera\\w*|ses\\w*|kayit\\w*|'
+  + 'dosya\\w*|kart\\w*|klasor\\w*|grup\\w*|cekmece\\w*|tekrar\\w*|cop\\w*|silinen\\w*|soru\\w*|'
+  + 'cevap\\w*|formul\\w*|sablon\\w*|yer imi|ders\\w*|proje\\w*|calis\\w*|plan\\w*|tempo\\w*|hedef\\w*|'
+  + 'ekle\\w*|yaz\\w*|sil\\w*|degistir\\w*|duzenle\\w*|guncelle\\w*|tasi\\w*|adlandir\\w*|geri al|'
+  + 'ozet\\w*|oku\\w*|acikla\\w*|anlat\\w*|hesapla\\w*|coz\\w*|listele\\w*|goster\\w*|'
+  + 'kac gun|ne kaldi|ne var|siradaki|bitir\\w*|yarim|bitti|tamamla\\w*|isaretle\\w*|bagla\\w*|'
+  + 'ara\\w*|bul\\w*|buna|suna|buraya|buradaki|burada|onun|oradaki|orada|devam et|baska|hangisi|kac tane|'
+  + 'laplace|fourier|bode|nyquist|integral|turev|matris|vektor|maxwell|devre|empedans|akim|gerilim|guc'
+  + ')\\b',
+);
+
+/**
+ * Sürekli sohbet kipinde duyulan sözün uygulamayla ilgili olup olmadığını belirler.
+ * Dönüş: 'kapat' (sohbeti bitir) | 'yoksay' (yan konuşma/gürültü, tepki verme) | 'islem' (yürüt).
+ */
+export function ilgiliMi(metin, baglam) {
+  const n = sade(metin);
+  if (!n || n.length < 2) return 'yoksay';
+  if (KAPANIS.test(n)) return 'kapat';
+  if (uyandirmaCoz(metin) !== null) return 'islem';
+  if (DOLGU.test(n)) return 'yoksay';
+  if (coz(metin, baglam)) return 'islem';
+  const adaylar = baglam?.adaylar || [];
+  if (adaylar.length && hedefBul(metin, adaylar).durum !== 'yok') return 'islem';
+  if (ALAKA.test(n)) return 'islem';
+  return 'yoksay';
+}

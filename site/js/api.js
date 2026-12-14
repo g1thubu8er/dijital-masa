@@ -267,10 +267,27 @@ export const api = {
   /** Asistan (bilgisayardaki Claude Code): kota/durum, iş başlat, olayları yokla, onay, durdur, günlük, geri al.
    *  Hiçbiri kuyruğa girmez ve önbelleğe yazılmaz: bilgisayar kapalıysa hata verir. */
   asistanDurum: () => asistanOku('/api/asistan'),
-  asistanBaslat: (istem, gecmis, model, sesli = false) => istek('POST', '/api/asistan/is', { istem, gecmis, model, sesli }, { kuyruksuz: true }),
+  asistanBaslat: (istem, gecmis, model, sesli = false, ekran = null, takip = false) => istek(
+    'POST', '/api/asistan/is', { istem, gecmis, model, sesli, ...(ekran ? { ekran } : {}), ...(takip ? { takip: true } : {}) }, { kuyruksuz: true },
+  ),
   asistanIs: (id, sonra) => asistanOku(`/api/asistan/is/${encodeURIComponent(id)}?sonra=${sonra}`),
   asistanOnay: (id, onay, karar) => istek('POST', `/api/asistan/is/${encodeURIComponent(id)}/onay`, { onay, karar }, { kuyruksuz: true }),
   asistanIptal: (id) => istek('POST', `/api/asistan/is/${encodeURIComponent(id)}/iptal`, {}, { kuyruksuz: true }),
+  /** Ses kaydını yerel Whisper (faster-whisper) ile yüksek doğrulukla Türkçe metne çevirir. */
+  asistanDinle: async (blob) => {
+    let yanit = null;
+    try {
+      yanit = await fetch(`${sunucuKoku()}/api/asistan/dinle`, {
+        method: 'POST',
+        headers: { ...BASLIK, ...yetkiBasliklari(), 'Content-Type': blob.type || 'audio/webm' },
+        body: blob,
+      });
+    } catch { /* aşağıda: ulaşılamadı */ }
+    if (!yanit || ulasilamaz(yanit)) throw ulasilamadiHatasi();
+    const veri = await yanit.json().catch(() => ({}));
+    if (!yanit.ok) throw new Error(veri.hata || `Ses çözülemedi (${yanit.status})`);
+    return String(veri.metin || '').trim();
+  },
   /** Yanıtı Piper ile Türkçe okuyan WAV (Blob); hata fırlatırsa arayüz tarayıcı sesine döner. */
   asistanSes: async (metin) => {
     let yanit = null;

@@ -39,7 +39,7 @@ export function asistanArayuzu({ kucuk = false } = {}) {
 
   // ------------------------------------------------------------------ panel
   const secici = el('select', { class: 'girdi as-model', 'aria-label': 'Model' },
-    el('option', { value: 'hizli', text: 'Hızlı' }), el('option', { value: 'guclu', text: 'Güçlü' }));
+    el('option', { value: 'guclu', text: 'Güçlü (Sonnet)' }), el('option', { value: 'hizli', text: 'Hızlı (Haiku)' }));
   secici.value = s.model;
   secici.addEventListener('change', () => asistan.modelSec(secici.value));
   const sayac = el('span', { class: 'mono soluk as-sayac' });
@@ -126,11 +126,12 @@ export function asistanArayuzu({ kucuk = false } = {}) {
 
   let acikGoruldu = false;
   function ciz() {
-    orb.durum(s.durum === 'bosta' && s.uyanik ? 'uyanik' : s.durum);
+    orb.durum(s.durum === 'dinliyor' && s.sohbet ? 'sohbet' : (s.durum === 'bosta' && s.uyanik ? 'uyanik' : s.durum));
     const mesgul = s.durum !== 'bosta';
     altyazi.textContent = s.altyazi || DURUM_YAZISI[s.durum] || (asistan.tanimaVar ? 'Dokun ve konuş' : 'Dokun ve yaz');
-    sahne.dataset.durum = s.durum;
+    sahne.dataset.durum = s.sohbet && s.durum === 'dinliyor' ? 'sohbet' : s.durum;
     durdurDugme.hidden = !mesgul;
+    durdurDugme.title = s.sohbet && s.durum === 'dinliyor' ? 'Sohbeti bitir' : 'Durdur';
     uyanDugme.hidden = mesgul || !asistan.tanimaVar;
     uyanDugme.setAttribute('aria-pressed', String(s.uyanik));
     uyanDugme.title = s.uyanik ? 'Masa diyerek çağır: açık (kapatmak için dokun)' : 'Masa diyerek çağır: kapalı (açmak için dokun)';

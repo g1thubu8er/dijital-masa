@@ -2,7 +2,7 @@
 // son başarılı kopya. API verisi burada değil, api.js'te önbelleğe alınır: başka kökene (tünel)
 // giden isteklere hizmet çalışanı hiç karışmaz, bir tarayıcı kısıtı uygulamayı kilitleyemez.
 
-const ONBELLEK = 'dijital-masa-kabuk-4';
+const ONBELLEK = 'dijital-masa-kabuk-5';
 // Röle, bilgisayar kapalı/uyuyorsa ağ hatası değil 503/504 yanıtı verir (X-Masa-Cevrimdisi): bu da "ağ yok" sayılır.
 // Önbelleği olan sayfa için ağ beklemesi sınırlıdır; uyuyan bilgisayarın rölesi isteği 30 sn tutabilir.
 const AG_SURESI_MS = 6_000;
