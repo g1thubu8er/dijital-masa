@@ -2,12 +2,13 @@
 // olduğunu uygulamaya söyleyemediği için okuyucu burada kurulur: kaldığı sayfa, yer imleri ve arama.
 // Kütüphane yalnız bir PDF açılınca (tembel) yüklenir; ağ yokken de ilk kullanımdan sonra önbellekten gelir.
 
-import { el, ikon, ikonDugme, menuAc } from './ortak.js';
+import { el, ikon, ikonDugme, menuAc, pencereKur } from './ortak.js';
 
 const KOK = new URL('../vendor/pdfjs/', import.meta.url);
 const adres = (yol) => new URL(yol, KOK).href;
 const KAYIT_BEKLEME_MS = 900;
 const ZOOM_ADIMI = 1.2;
+const TERS_ANAHTAR = 'tezgah:pdf-ters';
 
 let kutuphane = null;
 
@@ -49,11 +50,21 @@ export function pdfOkuyucu({ url, durum, kaydet, baslangic }) {
   let toplam = durum?.toplam || 0;
   let gorunum = null;
   let belge = null;
+  let pdfBelge = null;
   let yikildi = false;
   let olcek = 'page-width';
   let kayitZamani = 0;
+  let ters = localStorage.getItem(TERS_ANAHTAR) === '1';
 
-  const kaydirma = el('div', { class: 'pdf-kaydirma', tabindex: 0, 'aria-label': 'PDF sayfaları' }, el('div', { class: 'pdfViewer' }));
+  const kaydirma = el('div', { class: `pdf-kaydirma${ters ? ' pdf-ters' : ''}`, tabindex: 0, 'aria-label': 'PDF sayfaları' }, el('div', { class: 'pdfViewer' }));
+  const icindekilerKutu = el('nav', { class: 'pdf-icindekiler', 'aria-label': 'İçindekiler', hidden: true });
+  const icindekilerDugme = ikonDugme('liste', 'İçindekiler', () => { icindekilerKutu.hidden = !icindekilerKutu.hidden; icindekilerDugme.setAttribute('aria-pressed', String(!icindekilerKutu.hidden)); }, { hidden: true, 'aria-pressed': 'false' });
+  const tersDugme = ikonDugme('tema', 'Gece okuma (renkleri tersine çevir)', () => {
+    ters = !ters;
+    localStorage.setItem(TERS_ANAHTAR, ters ? '1' : '0');
+    kaydirma.classList.toggle('pdf-ters', ters);
+    tersDugme.setAttribute('aria-pressed', String(ters));
+  }, { 'aria-pressed': String(ters) });
   const durumYazi = el('p', { class: 'pdf-durum mono soluk', role: 'status', text: 'PDF açılıyor…' });
   const sayfaGirdi = el('input', {
     class: 'girdi mono pdf-sayfa', type: 'number', min: 1, value: son, inputmode: 'numeric', 'aria-label': 'Sayfa numarası',
@@ -80,8 +91,8 @@ export function pdfOkuyucu({ url, durum, kaydet, baslangic }) {
     olcekDugme,
     ikonDugme('arti', 'Yakınlaştır', () => yakinlas(ZOOM_ADIMI)),
     el('span', { class: 'pdf-ayrac', 'aria-hidden': 'true' }),
-    yerimiDugme, yerimleriDugme, aramaDugme);
-  const kok = el('div', { class: 'pdf-okuyucu' }, arac, aramaCubugu, el('div', { class: 'pdf-kap' }, kaydirma, durumYazi));
+    icindekilerDugme, tersDugme, yerimiDugme, yerimleriDugme, aramaDugme);
+  const kok = el('div', { class: 'pdf-okuyucu' }, arac, aramaCubugu, el('div', { class: 'pdf-kap' }, icindekilerKutu, kaydirma, durumYazi));
 
   function durumuAl() {
     return {
@@ -109,10 +120,40 @@ export function pdfOkuyucu({ url, durum, kaydet, baslangic }) {
     yerimleriDugme.hidden = imler.size === 0;
   }
 
+  function yerimiEtiketle(sayfaNo) {
+    const mevcut = imler.get(sayfaNo) || '';
+    const girdi = el('input', {
+      class: 'girdi', value: mevcut, maxlength: 60, placeholder: 'Örn. Bode diyagramı, Teorem 3',
+      'aria-label': 'Yer imi etiketi',
+    });
+    const form = el('form', { method: 'dialog', class: 'alan', style: { gap: 'var(--b4)' } },
+      el('div', { class: 'alan' }, el('label', { text: `Sayfa ${sayfaNo} etiketi` }), girdi),
+      el('div', { class: 'pencere-eylemler' },
+        el('button', { class: 'dugme', type: 'button', text: 'Vazgeç', on: { click: () => pencere.close() } }),
+        el('button', { class: 'dugme dugme-birincil', type: 'submit', text: 'Kaydet' })));
+    const pencere = pencereKur(el('h2', { text: 'Yer imi etiketi' }), form);
+    form.addEventListener('submit', (o) => {
+      o.preventDefault();
+      imler.set(sayfaNo, girdi.value.trim().slice(0, 60));
+      yerimiGuncelle();
+      hemenKaydet();
+      pencere.close();
+    });
+    pencere.showModal();
+    girdi.focus();
+    girdi.select();
+  }
+
   function yerimiDegistir() {
     if (!toplam) return;
-    if (imler.has(son)) imler.delete(son);
-    else imler.set(son, '');
+    if (imler.has(son)) {
+      menuAc(yerimiDugme, [
+        { ad: imler.get(son) ? 'Etiketi düzenle' : 'Etiket ekle…', fn: () => yerimiEtiketle(son) },
+        { ad: 'Yer imini kaldır', fn: () => { imler.delete(son); yerimiGuncelle(); hemenKaydet(); } },
+      ]);
+      return;
+    }
+    imler.set(son, '');
     yerimiGuncelle();
     hemenKaydet();
   }
@@ -124,6 +165,42 @@ export function pdfOkuyucu({ url, durum, kaydet, baslangic }) {
       ad: `Sayfa ${s}${imler.get(s) ? ` · ${imler.get(s)}` : ''}`,
       fn: () => git(s),
     })));
+  }
+
+  async function icindekileriKur(pdf) {
+    try {
+      const ana = await pdf.getOutline();
+      if (!ana?.length || yikildi) return;
+      const satirlar = [];
+      const gez = (liste, derinlik) => {
+        for (const oge of liste) {
+          if (satirlar.length >= 120) break;
+          satirlar.push({ baslik: oge.title || 'Bölüm', dest: oge.dest, derinlik });
+          if (oge.items?.length && derinlik < 2) gez(oge.items, derinlik + 1);
+        }
+      };
+      gez(ana, 0);
+      if (!satirlar.length) return;
+      const ul = el('ul', { class: 'pdf-icindekiler-liste' },
+        ...satirlar.map((s) => el('li', { style: { '--derinlik': String(s.derinlik) } },
+          el('button', {
+            type: 'button', class: 'pdf-icindekiler-satir', text: s.baslik,
+            on: {
+              click: async () => {
+                try {
+                  const dest = typeof s.dest === 'string' ? await pdf.getDestination(s.dest) : s.dest;
+                  if (dest?.[0]) {
+                    const idx = await pdf.getPageIndex(dest[0]);
+                    git(idx + 1);
+                  }
+                } catch { /* hedef çözülemedi */ }
+              },
+            },
+          }))));
+      icindekilerKutu.replaceChildren(
+        el('div', { class: 'pdf-icindekiler-ust mono soluk', text: 'İçindekiler' }), ul);
+      icindekilerDugme.hidden = false;
+    } catch { /* içindekiler yok */ }
   }
 
   function olcekYaz() {
@@ -240,8 +317,10 @@ export function pdfOkuyucu({ url, durum, kaydet, baslangic }) {
       });
       const pdf = await belge.promise;
       if (yikildi) return;
+      pdfBelge = pdf;
       gorunum.setDocument(pdf);
       linkService.setDocument(pdf);
+      icindekileriKur(pdfBelge);
     } catch (hata) {
       if (yikildi) return;
       durumYazi.hidden = false;
@@ -264,6 +343,7 @@ export function pdfOkuyucu({ url, durum, kaydet, baslangic }) {
   return {
     kok,
     git,
+    sayfaAl: () => son,
     ara: (metin) => aramayiAc(metin),
     focus: () => kaydirma.focus({ preventScroll: true }),
     yik() {

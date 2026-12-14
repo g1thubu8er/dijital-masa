@@ -34,6 +34,21 @@ export async function yurut(niyet, araclar) {
       return { ozet: 'Geri' };
     case 'iptal':
       return { ozet: 'Vazgeçildi' };
+    case 'simdi':
+      window.dispatchEvent(new Event('dm:simdi'));
+      await soyle('Şimdi kipini açtım.');
+      return { ozet: 'Şimdi kipi açıldı' };
+    case 'ara':
+      window.dispatchEvent(new CustomEvent('dm:ara', { detail: niyet.sorgu || '' }));
+      await soyle(niyet.sorgu ? `${niyet.sorgu} aranıyor.` : 'Arama açık.');
+      return { ozet: niyet.sorgu ? `Arama · ${niyet.sorgu}` : 'Arama açıldı' };
+    case 'odak': {
+      const hedef = niyet.hedef || await hedefIste(niyet, araclar);
+      if (!hedef) return null;
+      window.dispatchEvent(new CustomEvent('dm:odak', { detail: { klasor: hedef.id, dakika: niyet.dakika } }));
+      await soyle(`${hedef.ad} için odak başladı.`);
+      return { ozet: `Odak başlatıldı · ${hedef.ad}${niyet.dakika ? ` (${niyet.dakika} dk)` : ''}` };
+    }
     case 'ac': {
       const hedef = await hedefIste(niyet, araclar);
       if (!hedef) return null;

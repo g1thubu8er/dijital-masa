@@ -19,6 +19,9 @@ import { panelGorunum } from './gorunumler/panel.js';
 import { takvimGorunum } from './gorunumler/takvim.js';
 import { bildir, el, yaziAlanindaMi } from './ortak.js';
 import { PANELLER } from './paneller/index.js';
+import { simdiAc } from './simdi.js';
+import { odakAc } from './odak.js';
+import { api } from './api.js';
 import { temaSinifi, zeminRengi } from './tema.js';
 import { baglanGoster } from './gorunumler/baglan.js';
 import { anahtar, uzakMi } from './uzak.js';
@@ -204,6 +207,25 @@ window.addEventListener('dm:git', (olay) => {
   const rota = rotaCoz(hash);
   if (!aktif || !ayni(aktif.rota, rota)) git(rota);
 });
+window.addEventListener('dm:simdi', () => { if (!eslesmeBekliyor()) simdiAc(ctx); });
+window.addEventListener('dm:ara', (olay) => { if (!eslesmeBekliyor()) aramaAc(ctx, String(olay.detail || '')); });
+window.addEventListener('dm:odak', async (olay) => {
+  if (eslesmeBekliyor()) return;
+  const { klasor, dakika } = olay.detail || {};
+  if (!klasor) return;
+  if (dakika === 25 || dakika === 50) localStorage.setItem('tezgah:odak-sure', String(dakika));
+  try {
+    const d = await api.detay(klasor);
+    const siradaki = (d.konular || []).find((k) => k.durum === 'yarim') || (d.konular || []).find((k) => !k.bitti && k.durum !== 'bitti') || null;
+    odakAc({
+      klasorId: klasor,
+      konu: siradaki || { id: null, ad: d.ad },
+      bitince: async () => {},
+    });
+  } catch (h) {
+    bildir(h.message || 'Odak açılamadı');
+  }
+});
 
 // Ctrl+K (Mac: Cmd+K): genel arama. Yazı alanındayken de çalışır; tarayıcının kendi Ctrl+K'sını bastırır.
 document.addEventListener('keydown', (olay) => {
@@ -237,7 +259,7 @@ function onbellekUyarisi() {
   if (uzakMi()) return; // telefonda alttaki eşitleme hapı söyler
   if (Date.now() - sonUyari < 60000) return;
   sonUyari = Date.now();
-  bildir(uzakMi() ? 'Bilgisayara ulaşılamıyor: son kaydedilen hal gösteriliyor' : 'Sunucu kapalı: son kaydedilen hal gösteriliyor');
+  bildir('Sunucu kapalı: son kaydedilen hal gösteriliyor');
 }
 
 window.addEventListener('dm:onbellek', onbellekUyarisi);

@@ -29,8 +29,9 @@ export function cumleParcalari(veri) {
 export async function simdiAc(ctx) {
   if (document.querySelector('dialog.simdi[open]')) return; // kapanış animasyonundaki eski pencere engellemesin
   let veri;
+  let plan = null;
   try {
-    veri = await api.simdi();
+    [veri, plan] = await Promise.all([api.simdi(), api.sinavPlani().catch(() => null)]);
   } catch (h) {
     hataBildir(h);
     return;
@@ -38,6 +39,7 @@ export async function simdiAc(ctx) {
   const kapatDugme = el('button', { class: 'dugme', type: 'button', text: 'Kapat' });
   const icerik = [el('span', { class: 'simdi-etiket mono', text: 'Şimdi' })];
   let acDugme = null;
+  let pencere = null;
 
   if (veri.bos) {
     const [baslik, metin] = BOS_YAZI[veri.bos] || BOS_YAZI.yok;
@@ -53,7 +55,36 @@ export async function simdiAc(ctx) {
       el('p', { class: 'simdi-ipucu mono', text: veri.konu.durum === 'yarim' ? 'Yarım kalan konu' : 'Sıradaki konu' }));
   }
 
-  const pencere = pencereKur(...icerik, el('div', { class: 'pencere-eylemler' }, kapatDugme, acDugme));
+  // Sınav haftası dengeleyicisi: yaklaşan sınavlar varsa kalan konu ve günlük hedefi göster
+  const sinavlar = (plan?.sinavlar || []).slice(0, 8);
+  if (sinavlar.length) {
+    const baslikMetin = plan.gunluk_toplam > 0
+      ? `Yaklaşan sınavlar · günde ~${plan.gunluk_toplam} konu`
+      : `Yaklaşan sınavlar (${sinavlar.length})`;
+    icerik.push(el('div', { class: 'simdi-plan' },
+      el('span', { class: 'simdi-etiket mono', text: baslikMetin }),
+      el('ul', { class: 'simdi-plan-liste' },
+        ...sinavlar.map((s) => el('li', {},
+          el('button', {
+            class: 'simdi-plan-satir', type: 'button',
+            on: {
+              click: () => {
+                pencere?.close();
+                if (s.siradaki) ctx.aramaHedefi = { klasor: s.id, panel: 'konular', i: s.siradaki.id };
+                ctx.git({ seviye: 2, klasor: s.id, panel: 'konular' });
+              },
+            },
+          },
+          el('span', { class: 'simdi-plan-ad', text: s.ad }),
+          el('span', {
+            class: 'mono soluk simdi-plan-bilgi',
+            text: s.kalan > 0
+              ? `${gunYazisi(s.gun)} · ${s.kalan} kalan (${s.gunluk_hedef}/gün)`
+              : `${gunYazisi(s.gun)} · ${s.konu_toplam ? 'tamam' : 'konu ekle'}`,
+          })))))));
+  }
+
+  pencere = pencereKur(...icerik, el('div', { class: 'pencere-eylemler' }, kapatDugme, acDugme));
   pencere.classList.add('simdi');
   pencere.setAttribute('aria-label', 'Şimdi');
   kapatDugme.addEventListener('click', () => pencere.close());

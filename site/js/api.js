@@ -208,7 +208,8 @@ export const api = {
   grupSil: (gid) => istek('DELETE', `/api/gruplar/${encodeURIComponent(gid)}`, {}, { aciklama: 'Grup kaldırma' }),
   detay: (id) => istek('GET', k(id)),
   konular: (id, konular) => istek('PUT', `${k(id)}/konular`, { konular }, { aciklama: 'Konular' }),
-  notlar: (id, notlar) => istek('PUT', `${k(id)}/notlar`, { notlar }, { aciklama: 'Notlar' }),
+  notlar: (id, notlar, ek = {}) => istek('PUT', `${k(id)}/notlar`, { notlar }, { aciklama: 'Notlar', ...ek }),
+  kartTekrar: (id, anahtar, bildi) => istek('POST', `${k(id)}/kartlar`, { anahtar, bildi }, { aciklama: 'Soru kartı' }),
   hatirlatmalar: async (id, hatirlatmalar) => (await istek('PUT', `${k(id)}/hatirlatmalar`, { hatirlatmalar },
     { aciklama: 'Hatırlatmalar', klasor: klasorAdi(id) })).hatirlatmalar,
   odak: (id, dakika, konu = null) => istek('POST', `${k(id)}/odak`, { dakika, konu }, { aciklama: 'Odak süresi' }),
@@ -248,6 +249,12 @@ export const api = {
   gorselNotu: (id, ad, not) => istek('PUT', `${o(id, 'gorsel', ad)}/not`, { not }, { aciklama: 'Görsel notu' }),
   /** "Şimdi" kipi: en yakın sınavın sıradaki konusu ({klasor, konu, sinav, gun} ya da {bos}). */
   simdi: () => istek('GET', '/api/simdi'),
+  /** Sınav haftası dengeleyicisi: yaklaşan tüm sınavlar, kalan konu ve günlük hedef. */
+  sinavPlani: () => istek('GET', '/api/sinav-plani'),
+  /** Çöp (.cop/) listeleme, geri yükleme ve temizleme. */
+  copListele: async () => (await istek('GET', '/api/cop')).ogeler,
+  copGeriAl: (ad, klasor = null) => istek('POST', '/api/cop/geri', { ad, ...(klasor ? { klasor } : {}) }, { kuyruksuz: true }),
+  copTemizle: (secenek = {}) => istek('DELETE', '/api/cop', secenek, { kuyruksuz: true }),
   /** Not şablonları ([{ad, metin}]); depodaki .sablonlar klasöründen gelir. */
   sablonlar: async () => (await istek('GET', '/api/sablonlar')).sablonlar,
   /** PDF okuma durumu ({son, toplam, imler, g}); kuyruksuz: sık yazılır, çevrimdışıyken cihazdaki kopya yeter. */

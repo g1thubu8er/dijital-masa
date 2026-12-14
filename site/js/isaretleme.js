@@ -103,11 +103,22 @@ const CIT = /^\s*```(\S*)\s*$/;
 const BASLIK = /^\s{0,3}(#{1,4})\s+(.+?)\s*#*\s*$/;
 const CIZGI = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
 const ALINTI = /^\s*>/;
+const GOREV = /^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/;
 const MADDE = /^\s*([-*+]|\d+[.)])\s+(.*)$/;
+const TABLO_AYRAC = /^\s*\|?(?:\s*:?-{3,}:?\s*\|)+(?:\s*:?-{3,}:?\s*)?\|?\s*$/;
+
+function tabloHucreleri(satir) {
+  return satir.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((h) => satirIci(h.trim()));
+}
+
+function tabloBasi(satirlar, i) {
+  return i + 1 < satirlar.length && satirlar[i].includes('|') && TABLO_AYRAC.test(satirlar[i + 1]);
+}
 
 /** Satır, yeni bir blok başlatıyor mu? (paragraf burada biter) */
-function blokBasi(s) {
-  return CIT.test(s) || BASLIK.test(s) || CIZGI.test(s) || ALINTI.test(s) || MADDE.test(s) || s.trim().startsWith('$$');
+function blokBasi(s, satirlar = null, i = 0) {
+  return CIT.test(s) || BASLIK.test(s) || CIZGI.test(s) || ALINTI.test(s) || GOREV.test(s) || MADDE.test(s)
+    || s.trim().startsWith('$$') || (satirlar ? tabloBasi(satirlar, i) : false);
 }
 
 /** Kapanışı olan $$ bloğunu okur: { v, sonra } (sonra: sıradaki satır indeksi) ya da null. */
@@ -166,10 +177,30 @@ function bloklar(satirlar) {
       cikti.push({ t: 'quote', c: bloklar(ic) });
       continue;
     }
+    if (tabloBasi(satirlar, i)) {
+      const head = tabloHucreleri(satirlar[i]);
+      i += 2;
+      const rows = [];
+      while (i < satirlar.length && satirlar[i].trim() && satirlar[i].includes('|') && !blokBasi(satirlar[i])) {
+        rows.push(tabloHucreleri(satirlar[i]));
+        i += 1;
+      }
+      cikti.push({ t: 'table', head, rows });
+      continue;
+    }
+    if ((m = s.match(GOREV))) {
+      const items = [];
+      while (i < satirlar.length && (m = satirlar[i].match(GOREV))) {
+        items.push({ bitti: m[1].toLowerCase() === 'x', satir: i, c: satirIci(m[2]) });
+        i += 1;
+      }
+      cikti.push({ t: 'checklist', items });
+      continue;
+    }
     if ((m = s.match(MADDE))) {
       const sirali = /\d/.test(m[1]);
       const maddeler = [];
-      while (i < satirlar.length && (m = satirlar[i].match(MADDE)) && !CIZGI.test(satirlar[i]) && /\d/.test(m[1]) === sirali) {
+      while (i < satirlar.length && (m = satirlar[i].match(MADDE)) && !CIZGI.test(satirlar[i]) && !GOREV.test(satirlar[i]) && /\d/.test(m[1]) === sirali) {
         maddeler.push(satirIci(m[2]));
         i += 1;
       }
@@ -177,7 +208,7 @@ function bloklar(satirlar) {
       continue;
     }
     const satir = [];
-    while (i < satirlar.length && satirlar[i].trim() && (!satir.length || !blokBasi(satirlar[i]))) {
+    while (i < satirlar.length && satirlar[i].trim() && (!satir.length || !blokBasi(satirlar[i], satirlar, i))) {
       satir.push(satirlar[i]);
       i += 1;
     }
@@ -195,5 +226,8 @@ export function ayristir(metin) {
 /** Ağaçta formül var mı? (KaTeX yalnız o zaman yüklenir.) */
 export function formulVarMi(dugumler) {
   return dugumler.some((d) => d.t === 'math' || d.t === 'mathblock'
-    || (d.c && formulVarMi(d.c)) || (d.items && d.items.some((x) => formulVarMi(x))));
+    || (d.c && formulVarMi(d.c))
+    || (d.items && d.items.some((x) => formulVarMi(Array.isArray(x) ? x : x.c || [])))
+    || (d.head && d.head.some((h) => formulVarMi(h)))
+    || (d.rows && d.rows.some((r) => r.some((h) => formulVarMi(h)))));
 }

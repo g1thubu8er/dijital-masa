@@ -70,13 +70,39 @@ function icerik(dugumler, katex) {
   });
 }
 
-function blok(b, katex) {
+function blok(b, katex, gorevDegistir) {
   switch (b.t) {
     case 'h': return oge(`h${b.n + 1}`, ...icerik(b.c, katex)); // sayfa başlığı h1 kalsın
     case 'p': return oge('p', ...icerik(b.c, katex));
     case 'ul':
     case 'ol': return oge(b.t, ...b.items.map((m) => oge('li', ...icerik(m, katex))));
-    case 'quote': return oge('blockquote', ...b.c.map((x) => blok(x, katex)));
+    case 'checklist': {
+      const ul = oge('ul', ...b.items.map((m) => {
+        const kutu = document.createElement('input');
+        kutu.type = 'checkbox';
+        kutu.checked = m.bitti;
+        kutu.className = 'not-gorev-kutu';
+        if (gorevDegistir) {
+          kutu.addEventListener('click', (o) => o.stopPropagation());
+          kutu.addEventListener('change', () => gorevDegistir(m.satir, kutu.checked));
+        } else {
+          kutu.disabled = true;
+        }
+        const li = oge('li', kutu, oge('span', ...icerik(m.c, katex)));
+        li.className = m.bitti ? 'not-gorev not-gorev-bitti' : 'not-gorev';
+        return li;
+      }));
+      ul.className = 'not-gorev-liste';
+      return ul;
+    }
+    case 'table': {
+      const thead = oge('thead', oge('tr', ...b.head.map((h) => oge('th', ...icerik(h, katex)))));
+      const tbody = oge('tbody', ...b.rows.map((r) => oge('tr', ...r.map((h) => oge('td', ...icerik(h, katex))))));
+      const kap = oge('div', oge('table', thead, tbody));
+      kap.className = 'not-tablo-kap';
+      return kap;
+    }
+    case 'quote': return oge('blockquote', ...b.c.map((x) => blok(x, katex, gorevDegistir)));
     case 'codeblock': return oge('pre', oge('code', b.v));
     case 'mathblock': return formul(b.v, true, katex);
     case 'hr': return document.createElement('hr');
@@ -88,11 +114,11 @@ function blok(b, katex) {
  * Notu kutunun içinde biçimli gösterir. Formül yoksa eşzamanlıdır; varsa önce ham metinle çizer, KaTeX
  * yüklenince yenisiyle değiştirir (bu arada kutu yeniden çizilirse eski sonuç atılır).
  */
-export async function isaretGoster(kutu, metin) {
+export async function isaretGoster(kutu, metin, { gorevDegistir = null } = {}) {
   const agac = ayristir(metin);
   kutu.isaretSirasi = (kutu.isaretSirasi || 0) + 1;
   const sira = kutu.isaretSirasi;
-  const ciz = (katex) => kutu.replaceChildren(...agac.map((b) => blok(b, katex)));
+  const ciz = (katex) => kutu.replaceChildren(...agac.map((b) => blok(b, katex, gorevDegistir)));
   if (!formulVarMi(agac)) {
     ciz(null);
     return;

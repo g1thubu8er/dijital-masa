@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { pdfOkuyucu } from '../pdfokuyucu.js';
 import { temaSinifi } from '../tema.js';
-import { boyutYaz, el, govde as adGovde, hataBildir, ikon, ikonDugme, onayla, tarihYaz } from '../ortak.js';
+import { bildir, boyutYaz, el, govde as adGovde, hataBildir, ikon, ikonDugme, kimlik, onayla, pencereKur, tarihYaz } from '../ortak.js';
 import { KABUL, birakmaAlani, dosyaSec, dosyalariYukle } from '../yukleyici.js';
 
 export default {
@@ -77,6 +77,39 @@ export default {
       api.pdfDurum(k.id, ad, durum).catch(() => {});
     }
 
+    function sayfadanNotAl(ad) {
+      const sayfa = acik?.sayfaAl?.() || 1;
+      const alan = el('textarea', {
+        class: 'girdi pdf-not-alan', rows: 6, spellcheck: true, lang: 'tr',
+        placeholder: 'Bu sayfa hakkında not, formül ($…$) ya da soru yaz…',
+      });
+      alan.value = `# ${adGovde(ad)} · s.${sayfa}\n\n`;
+      const form = el('form', { method: 'dialog', class: 'alan', style: { gap: 'var(--b4)' } },
+        el('div', { class: 'alan' }, el('label', { text: `${adGovde(ad)} · Sayfa ${sayfa}` }), alan),
+        el('div', { class: 'pencere-eylemler' },
+          el('button', { class: 'dugme', type: 'button', text: 'Vazgeç', on: { click: () => pencere.close() } }),
+          el('button', { class: 'dugme dugme-birincil', type: 'submit', text: 'Notlara ekle' })));
+      const pencere = pencereKur(el('h2', { text: 'Bu sayfadan not al' }), form);
+      form.addEventListener('submit', async (o) => {
+        o.preventDefault();
+        const metin = alan.value.trim();
+        if (!metin) return;
+        const an = new Date().toISOString();
+        const not = { id: kimlik(), metin, olusturma: an, guncelleme: an };
+        try {
+          await api.notlar(k.id, [not, ...(k.notlar || [])]);
+          await ctx.yenile();
+          pencere.close();
+          bildir(`Notlara eklendi · s.${sayfa}`);
+        } catch (h) {
+          hataBildir(h);
+        }
+      });
+      pencere.showModal();
+      alan.focus();
+      alan.setSelectionRange(alan.value.length, alan.value.length);
+    }
+
     function ac(ad, sayfa = null) {
       secili = ad;
       sessionStorage.setItem(anahtar, ad);
@@ -84,6 +117,7 @@ export default {
       liste.querySelector(`[data-ad="${CSS.escape(ad)}"]`)?.setAttribute('aria-current', 'true');
       okuyucuBaslik.textContent = ad;
       okuyucuEylem.replaceChildren(
+        ikonDugme('kalem', 'Bu sayfadan not al', () => sayfadanNotAl(ad)),
         ikonDugme('disari', 'Varsayılan PDF uygulamasında aç', () => api.ogeAc(k.id, 'pdf', ad).catch(hataBildir)),
         ikonDugme('sil', 'PDF’i sil', () => sil(ad)));
       acik?.yik(); // önceki PDF'in son sayfasını kaydeder

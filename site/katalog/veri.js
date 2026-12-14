@@ -156,10 +156,10 @@ const OZELLIKLER = [
     nasil: 'Sunucu açıkken saatte bir bakar, son yedek 20 saatten eskiyse alır; son 7 yedek tutulur, .cop girmez. Elle: tezgah yedekle.',
   },
   {
-    no: 23, kat: 'duzen', ad: 'Çöpten geri alma', onerilen: false, emek: 1, dikkat: 1,
+    no: 23, kat: 'duzen', ad: 'Çöpten geri alma', onerilen: false, kurulu: true, emek: 1, dikkat: 1,
     ozet: '.cop dizinindekileri uygulamadan görüp geri yükleme.',
     neden: 'Silinenler zaten kalıcı silinmiyor; geri almak dosya yöneticisine gitmeden olmalı.',
-    nasil: 'Depo menüsünde “Silinenler”. 30 günden eskiler sorulup temizlenir.',
+    nasil: 'Ana ekranın sağ üstündeki “Silinenler (.cop)” düğmesinden tek tıkla geri yüklenir; 30 günden eskiler sorulup temizlenebilir.',
   },
   {
     no: 24, kat: 'duzen', ad: 'Telefondan okuma', onerilen: false, kurulu: true, emek: 3, dikkat: 2,
@@ -256,10 +256,10 @@ const OZELLIKLER = [
     nasil: '“Not” düğmesinin yanında şablon seçici (boş, ders notu, soru-cevap, Cornell, okuma özeti). Şablonlar depodaki .sablonlar klasöründe düz metindir; düzenlenebilir, yenisi eklenebilir.',
   },
   {
-    no: 39, kat: 'icerik', ad: 'Soru kartları', siradaki: true, emek: 3, dikkat: 1,
+    no: 39, kat: 'icerik', ad: 'Soru kartları', kurulu: true, emek: 3, dikkat: 1,
     ozet: 'Notta “soru :: cevap” yazılan satır çalışma kartı olur; kartlar aralıklı tekrarla geri gelir.',
     neden: 'Konu tekrarı “bu konuyu gördüm mü” sorusunu yanıtlar; sınavdan önce işe yarayan ise “cevabı hatırlıyor muyum”u ölçmektir. Aralıklı tekrar mantığı zaten var.',
-    nasil: 'Notlar panelinde çalışma ekranı: önce soru, dokununca cevap, sonra “Bildim / Bilemedim”. Bilinen kart 1, 3, 7, 21 günlük aralıkla yeniden gelir.',
+    nasil: 'Notlar panelinde “Kartlar” düğmesi: önce soru, dokununca ya da Boşluk ile cevap, sonra “Bildim / Bilemedim”. Bilinen kart 1, 3, 7, 21 günlük aralıkla yeniden gelir.',
   },
   {
     no: 40, kat: 'icerik', ad: 'Çizim notu', emek: 3, dikkat: 1,
@@ -387,4 +387,7 @@ const KURULU = [
   ['Paylaş menüsünden ekleme', 'Telefonda paylaş → Dijital Masa; Gelen kutusu’ndan klasöre eklenir.'],
   ['Telefona bildirim', 'Hatırlatmalar bilgisayar kapalıyken de telefona (Web Push) gelir; hatırlatma vakitleri röleye bırakılır.'],
   ['Asistan küresi', 'Ana ekranda parlayan küre: dokun, konuş; ekleme/düzenleme otomatik ve geri alınabilir, silme ve toplu işler onay ister.'],
+  ['Soru kartları', 'Notlardaki “Soru :: Cevap” satırları aralıklı tekrar (1, 3, 7, 21 gün) destesine dönüşür.'],
+  ['Çöpten geri alma', 'Silinen klasör ve dosyalar .cop dizininden uygulama içinden tek tıkla geri yüklenir.'],
+  ['Sınav haftası dengeleyicisi', 'Şimdi kipinde yaklaşan tüm sınavlar, kalan konular ve günlük hedef temposu tek listede.'],
 ];

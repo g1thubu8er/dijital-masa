@@ -2,7 +2,7 @@
 // son başarılı kopya. API verisi burada değil, api.js'te önbelleğe alınır: başka kökene (tünel)
 // giden isteklere hizmet çalışanı hiç karışmaz, bir tarayıcı kısıtı uygulamayı kilitleyemez.
 
-const ONBELLEK = 'dijital-masa-kabuk-3';
+const ONBELLEK = 'dijital-masa-kabuk-4';
 // Röle, bilgisayar kapalı/uyuyorsa ağ hatası değil 503/504 yanıtı verir (X-Masa-Cevrimdisi): bu da "ağ yok" sayılır.
 // Önbelleği olan sayfa için ağ beklemesi sınırlıdır; uyuyan bilgisayarın rölesi isteği 30 sn tutabilir.
 const AG_SURESI_MS = 6_000;
@@ -118,18 +118,30 @@ self.addEventListener('fetch', (olay) => {
   if (adres.origin !== self.location.origin || adres.pathname.includes('/api/')) return;
   olay.respondWith((async () => {
     const kayitli = await caches.match(istek, { ignoreSearch: true });
-    let cevrimdisi = null; // röle yanıtı: önbellek de yoksa kullanıcıya bu gösterilir
-    let hata = null;
-    try {
+    const belgeMi = istek.mode === 'navigate' || adres.pathname.endsWith('/') || adres.pathname.endsWith('.html');
+    const guncelle = async () => {
       const yanit = await agdan(istek, Boolean(kayitli));
       if (!ulasilamaz(yanit)) {
         if (yanit.ok && yanit.type === 'basic') {
           const kopya = yanit.clone();
-          olay.waitUntil(caches.open(ONBELLEK).then((c) => c.put(istek, kopya)));
+          const kutu = await caches.open(ONBELLEK);
+          await kutu.put(istek, kopya);
         }
         return yanit;
       }
-      cevrimdisi = yanit;
+      return { cevrimdisi: yanit };
+    };
+    // Statik dosyalar (JS/CSS/yazı tipi/simge): önbellekte varsa anında aç, arkada tazele (stale-while-revalidate).
+    if (kayitli && !belgeMi) {
+      olay.waitUntil(guncelle().catch(() => {}));
+      return kayitli;
+    }
+    let cevrimdisi = null; // röle yanıtı: önbellek de yoksa kullanıcıya bu gösterilir
+    let hata = null;
+    try {
+      const sonuc = await guncelle();
+      if (sonuc instanceof Response) return sonuc;
+      cevrimdisi = sonuc.cevrimdisi;
     } catch (e) {
       hata = e; // ağ yok ya da süre doldu
     }

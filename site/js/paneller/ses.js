@@ -26,10 +26,17 @@ function dalgaIzi(ad, adet = 28) {
 }
 
 function seciliTur() {
-  for (const tur of ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm']) {
+  for (const tur of ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/mp4']) {
     if (window.MediaRecorder?.isTypeSupported(tur)) return tur;
   }
   return '';
+}
+
+function uzantiSec(mime) {
+  const m = (mime || '').toLowerCase();
+  if (m.includes('ogg')) return 'ogg';
+  if (m.includes('mp4') || m.includes('m4a') || m.includes('aac')) return 'm4a';
+  return 'webm';
 }
 
 export default {
@@ -56,6 +63,7 @@ export default {
     const oynatici = new Audio();
     oynatici.preload = 'metadata';
     let calan = null;
+    let yikildi = false;
 
     // ------------------------------------------------------------- kayıt
     let kaydedici = null;
@@ -84,7 +92,7 @@ export default {
       }
       g.clearRect(0, 0, tuval.width, tuval.height);
       g.lineWidth = 1.5 * oran;
-      g.strokeStyle = '#fff';
+      g.strokeStyle = getComputedStyle(tuval).color || '#fff';
       g.beginPath();
       if (analiz) {
         const veri = new Uint8Array(analiz.fftSize);
@@ -152,11 +160,13 @@ export default {
           ipucu.textContent = 'Kayda başlamak için bas';
           dalgaCiz();
           const blob = new Blob(parcalar, { type: yerel.mimeType || 'audio/webm' });
-          const uzanti = (yerel.mimeType || '').includes('ogg') ? 'ogg' : 'webm';
+          const uzanti = uzantiSec(yerel.mimeType);
           try {
             await api.yukle(k.id, 'ses', blob, { ad: `${kayitAdi()}.${uzanti}`, sure: Math.round(sure * 100) / 100 });
-            await ctx.yenile();
-            ciz();
+            if (!yikildi) {
+              await ctx.yenile();
+              ciz();
+            }
             bildir(`Kayıt saklandı · ${sureYaz(sure)}`);
           } catch (h) {
             hataBildir(h);
@@ -303,6 +313,7 @@ export default {
     return {
       odak: () => kayitDugme.focus({ preventScroll: true }),
       yik: () => {
+        yikildi = true;
         kaldir();
         oynatici.pause();
         oynatici.removeAttribute('src');

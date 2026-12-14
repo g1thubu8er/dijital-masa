@@ -67,7 +67,8 @@ export async function gonder(oge) {
   let yanit;
   try {
     const gonderici = oge.dosya ? fetch : sinirliFetch; // dosya yüklemesi uzun sürebilir: sınırsız
-    yanit = await gonderici(sunucuKoku() + oge.yol, { method: oge.yontem, headers: basliklar, body: govde });
+    const keepalive = Boolean(oge.ek?.keepalive) && typeof govde === 'string' && govde.length < 60_000;
+    yanit = await gonderici(sunucuKoku() + oge.yol, { method: oge.yontem, headers: basliklar, body: govde, ...(keepalive ? { keepalive: true } : {}) });
   } catch {
     return { durum: 'ulasilamadi' };
   }

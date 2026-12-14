@@ -195,8 +195,17 @@ let acik = null; // açık arama penceresi (Ctrl+K ikinci kez basılınca kapan�
 let sonKayitlar = null; // son yüklenen dizin: yeniden açılışta anında gösterilir, arkada tazelenir
 
 /** Ctrl+K / arama düğmesi: aramayı açar, açıksa kapatır. ctx.aramaHedefi panellere iletilir. */
-export function aramaAc(ctx) {
+export function aramaAc(ctx, baslangic = '') {
   if (acik) {
+    if (baslangic) {
+      const mevcutGirdi = acik.querySelector('.arama-girdi');
+      if (mevcutGirdi) {
+        mevcutGirdi.value = baslangic;
+        mevcutGirdi.dispatchEvent(new Event('input'));
+        mevcutGirdi.focus();
+      }
+      return;
+    }
     acik.close();
     return;
   }
@@ -393,8 +402,10 @@ export function aramaAc(ctx) {
   });
 
   pencere.showModal();
+  if (baslangic) girdi.value = baslangic;
   girdi.focus();
   yenile();
+  if (baslangic) pdfIste();
 
   // dizin: önce son kopya (varsa) gösterilir, taze olan gelince sonuçlar yenilenir
   api.dizin().then((ham) => {

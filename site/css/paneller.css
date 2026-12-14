@@ -1488,6 +1488,275 @@ dialog.pencere.baglanti {
 }
 
 .pdf-durum[hidden],
-.pdf-ara[hidden] {
+.pdf-ara[hidden],
+.pdf-icindekiler[hidden] {
   display: none;
+}
+
+/* Gece okuma: koyu temada beyaz PDF göz yakmaz, siyah-beyaz estetikle bütünleşir */
+.pdf-kaydirma.pdf-ters .pdfViewer {
+  filter: invert(0.92) hue-rotate(180deg);
+}
+
+.pdf-icindekiler {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  width: min(17rem, 78%);
+  background: var(--zemin);
+  border-right: 1px solid var(--cizgi);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pdf-icindekiler-ust {
+  padding: var(--b2) var(--b3);
+  border-bottom: 1px solid var(--cizgi);
+  font-size: var(--t-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pdf-icindekiler-liste {
+  list-style: none;
+  margin: 0;
+  padding: var(--b2) 0;
+  overflow: auto;
+  flex: 1;
+}
+
+.pdf-icindekiler-satir {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: var(--murekkep);
+  font: inherit;
+  font-size: var(--t-sm);
+  padding: var(--b2) var(--b3);
+  padding-left: calc(var(--b3) + var(--derinlik, 0) * var(--b4));
+  cursor: pointer;
+}
+
+.pdf-icindekiler-satir:hover,
+.pdf-icindekiler-satir:focus-visible {
+  background: var(--yuzey-guclu);
+  outline: none;
+}
+
+.pdf-not-alan {
+  min-height: 9rem;
+  resize: vertical;
+  font-family: var(--yazi-govde);
+}
+
+/* ------------------------------------------- not sabitleme, tablo ve görev listesi */
+.not-sabit {
+  border-color: var(--cizgi-guclu);
+}
+
+.not-eylemler {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--b1);
+}
+
+.not-eylemler .ikon-dugme.etkin svg {
+  fill: currentColor;
+}
+
+.not-tablo-kap {
+  overflow-x: auto;
+  margin: var(--b3) 0;
+}
+
+.not-tablo-kap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-sm);
+}
+
+.not-tablo-kap th,
+.not-tablo-kap td {
+  border: 1px solid var(--cizgi);
+  padding: var(--b2) var(--b3);
+  text-align: left;
+}
+
+.not-tablo-kap th {
+  background: var(--yuzey);
+  font-weight: 600;
+}
+
+.not-gorev-liste {
+  list-style: none;
+  padding-left: 0;
+  margin: var(--b2) 0;
+}
+
+.not-gorev {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--b2);
+  margin: var(--b1) 0;
+}
+
+.not-gorev-kutu {
+  margin-top: 0.28em;
+  accent-color: var(--murekkep);
+  cursor: pointer;
+  flex: none;
+}
+
+.not-gorev-bitti > span {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+/* ------------------------------------------- sınav haftası dengeleyicisi (Şimdi) */
+.simdi-plan {
+  margin-top: var(--b5);
+  padding-top: var(--b4);
+  border-top: 1px solid var(--cizgi);
+  display: flex;
+  flex-direction: column;
+  gap: var(--b2);
+}
+
+.simdi-plan-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--b1);
+  max-height: 15rem;
+  overflow: auto;
+}
+
+.simdi-plan-satir {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--b3);
+  padding: var(--b2) var(--b3);
+  background: var(--yuzey);
+  border: 1px solid var(--cizgi);
+  border-radius: var(--r-sm);
+  color: var(--murekkep);
+  font: inherit;
+  font-size: var(--t-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.simdi-plan-satir:hover,
+.simdi-plan-satir:focus-visible {
+  border-color: var(--cizgi-guclu);
+  background: var(--yuzey-guclu);
+  outline: none;
+}
+
+.simdi-plan-ad {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.simdi-plan-bilgi {
+  font-size: var(--t-xs);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------- soru kartları (flashcards) */
+.kart-pencere {
+  width: min(36rem, calc(100vw - 2rem));
+}
+
+.kart-ust {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--b3);
+  margin-bottom: var(--b4);
+}
+
+.kart-ust h2 {
+  margin: 0;
+}
+
+.kart-yuz {
+  border: 1px solid var(--cizgi);
+  border-radius: var(--r-md);
+  padding: var(--b5);
+  background: var(--yuzey);
+  min-height: 6rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--b2);
+}
+
+.kart-cevap {
+  margin-top: var(--b3);
+  border-color: var(--cizgi-guclu);
+  background: var(--yuzey-guclu);
+}
+
+.kart-cevap[hidden] {
+  display: none;
+}
+
+.kart-bitti-baslik {
+  margin: 0;
+  font-family: var(--yazi-baslik);
+  font-size: var(--t-lg);
+}
+
+.kart-eylemler {
+  margin-top: var(--b4);
+}
+
+/* ------------------------------------------- çöpten geri alma (.cop) */
+.cop-pencere {
+  width: min(38rem, calc(100vw - 2rem));
+}
+
+.cop-liste {
+  list-style: none;
+  margin: var(--b3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--b2);
+  max-height: min(55vh, 26rem);
+  overflow: auto;
+}
+
+.cop-satir {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--b3);
+  padding: var(--b3);
+  border: 1px solid var(--cizgi);
+  border-radius: var(--r-md);
+  background: var(--yuzey);
+}
+
+.cop-bilgi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cop-bos {
+  margin: var(--b4) 0;
 }

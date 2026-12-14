@@ -4,6 +4,7 @@
 
 import { asistanArayuzu } from '../asistan/arayuz.js';
 import { api } from '../api.js';
+import { copPenceresi } from '../cop.js';
 import { gelenSayisi } from '../gelen.js';
 import { gruplaPenceresi, grupAdiPenceresi } from '../gruplar.js';
 import { flip, izgaraYerlestir } from '../izgara.js';
@@ -70,6 +71,15 @@ export async function anaGorunum(ctx) {
       el('div', { class: 'marka', text: 'Dijital Masa' }),
       el('div', { class: 'ust-sag' }, toplamYazi,
         ikonDugme('ara', 'Ara (Ctrl+K)', () => ctx.ara()),
+        ikonDugme('geriAl', 'Silinenler (.cop)', () => copPenceresi({
+          onDegisti: async () => {
+            const g = await api.klasorler();
+            klasorler = g.klasorler;
+            gruplar = g.gruplar || [];
+            sira = g.sira || [];
+            ciz();
+          },
+        })),
         yerelMi() && ikonDugme('telefon', 'Telefonu bağla', () => telefonPenceresi()),
         yerelMi() && ikonDugme('depo', 'Depoyu dosya yöneticisinde aç', () => api.depoyuAc().catch(hataBildir)))),
     asistanKure.sahne,

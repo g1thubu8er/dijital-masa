@@ -42,7 +42,7 @@ export function pushAdresiGecerli(adres) {
   return PUSH_TAM.has(konak) || PUSH_ALT.some((s) => konak.endsWith(s));
 }
 const ILETILEN_ISTEK = new Set([
-  'accept', 'authorization', 'content-type', 'content-length', 'origin', 'range', 'if-range',
+  'accept', 'authorization', 'content-type', 'content-length', 'if-none-match', 'origin', 'range', 'if-range',
   'x-tezgah', 'x-dosya-adi', 'x-sure', 'x-islem',
   'access-control-request-method', 'access-control-request-headers',
 ]);

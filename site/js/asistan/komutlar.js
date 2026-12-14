@@ -74,6 +74,24 @@ export function coz(metin, baglam) {
   if (/^(geri|geri git|geri don|bir geri)$/.test(n)) return { tur: 'geri' };
   if (/\b(ana ekran|ana sayfa|baslangic)\w*/.test(n) && /\b(don|git|gec|ac|goster|gel)\w*/.test(n)) return { tur: 'ana' };
   if (/\btakvim/.test(n) && ACMA.test(n)) return { tur: 'takvim' };
+  if (/^(simdi|simdi kipi|siradaki ne|sirada ne var|ne calisayim|ne calismaliyim|ne calisalim)$/.test(n)) return { tur: 'simdi' };
+
+  // ---- odak başlat: "odaklan", "25 dakika odak başlat", "Devre Teorisi 50 dk odak"
+  if (/\bodak(lan|la)?\b/.test(n) && (n.split(' ').length <= 6 || /\b(baslat|ac|gir|kur)\w*\b/.test(n))) {
+    const dkEsles = n.match(/\b(25|50)\s*(?:dk|dakika)?\b/);
+    const dakika = dkEsles ? Number(dkEsles[1]) : null;
+    const h = hedefBul(m, adaylar, 'klasor');
+    return { tur: 'odak', dakika, hedef: h.durum === 'tamam' ? h.aday : mevcutKlasor };
+  }
+
+  // ---- genel arama: "ara laplace", "laplace ara", "aramayı aç"
+  if (/^(arama\w*\s+(?:ac|goster)|ara)$/.test(n)) return { tur: 'ara', sorgu: '' };
+  const araBas = m.match(/^\s*ara(?:ma\s+yap)?[\s:,-]+(.{2,60})$/i);
+  if (araBas && araBas[1].trim().split(/\s+/).length <= 5) return { tur: 'ara', sorgu: araBas[1].trim() };
+  const araSon = m.match(/^(.{2,60}?)\s+(?:ara|arat)\s*[.!?]?$/i);
+  if (araSon && !/\b(kart|klasor|ders|proje|grup|not)\w*/i.test(araSon[1]) && araSon[1].trim().split(/\s+/).length <= 4) {
+    return { tur: 'ara', sorgu: araSon[1].trim() };
+  }
 
   // ---- not ekleme: "<kart> kartına not al: …" / "not al <kart> kartına: …" / "<kart> kartına yaz: …"
   const fiil = u.match(NOT_FIILI);

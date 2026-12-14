@@ -2,6 +2,7 @@
 
 import { api } from '../api.js';
 import { isaretGoster } from '../isaretci.js';
+import { kartlariCalis, kartlariCikar, kartVadesiGeldiMi } from '../kartlar.js';
 import { bildir, el, geciktir, hataBildir, ikon, kimlik, menuAc, tarihYaz } from '../ortak.js';
 import { yerelMi } from '../uzak.js';
 
@@ -46,16 +47,24 @@ export default {
       el('strong', { text: 'Pano boş' }),
       el('span', { text: 'Aklına geleni yaz; yazdıkça kaydedilir.' }));
 
-    const kaydet = geciktir(async () => {
+    const kaydet = geciktir(async (ek = {}) => {
       durum.textContent = 'kaydediliyor…';
       try {
-        await api.notlar(k.id, k.notlar);
+        await api.notlar(k.id, k.notlar, ek);
         durum.textContent = 'kaydedildi';
       } catch (h) {
         durum.textContent = 'kaydedilemedi';
         hataBildir(h);
       }
     }, 600);
+
+    function kartDugmeGuncelle() {
+      const kartlar = kartlariCikar(k.notlar);
+      kartDugme.hidden = kartlar.length === 0;
+      if (!kartlar.length) return;
+      const vade = kartlar.filter((c) => kartVadesiGeldiMi((k.kartlar || {})[c.anahtar])).length;
+      kartSayac.textContent = vade ? `${vade}/${kartlar.length}` : String(kartlar.length);
+    }
 
     function boyutla(alan) {
       alan.style.height = 'auto';
@@ -76,13 +85,24 @@ export default {
         boyutla(alan);
         alan.focus();
       };
+      const gorevDegistir = (satirNo, bitti) => {
+        const satirlar = not.metin.replace(/\r\n?/g, '\n').split('\n');
+        if (satirNo < 0 || satirNo >= satirlar.length) return;
+        satirlar[satirNo] = satirlar[satirNo].replace(/^(\s*[-*+]\s+\[)[ xX](\])/, `$1${bitti ? 'x' : ' '}$2`);
+        not.metin = satirlar.join('\n');
+        not.guncelleme = new Date().toISOString();
+        alan.value = not.metin;
+        zaman.textContent = tarihYaz(not.guncelleme);
+        isaretGoster(gorunum, not.metin, { gorevDegistir });
+        kaydet();
+      };
       const goster = () => {
         if (!not.metin.trim()) return; // boş not düzenleme kipinde kalır
-        isaretGoster(gorunum, not.metin);
+        isaretGoster(gorunum, not.metin, { gorevDegistir });
         gorunum.hidden = false;
         alan.hidden = true;
       };
-      gorunum.addEventListener('click', (olay) => { if (!olay.target.closest('a')) duzenle(); });
+      gorunum.addEventListener('click', (olay) => { if (!olay.target.closest('a, input')) duzenle(); });
       gorunum.addEventListener('keydown', (olay) => {
         if (olay.target === gorunum && (olay.key === 'Enter' || olay.key === ' ')) { olay.preventDefault(); duzenle(); }
       });
@@ -93,12 +113,29 @@ export default {
         zaman.textContent = tarihYaz(not.guncelleme);
         boyutla(alan);
         durum.textContent = '';
+        kartDugmeGuncelle();
         kaydet();
       });
-      const kart = el('article', { class: 'not', dataset: { id: not.id } },
+      const sabitleDugme = el('button', {
+        class: `ikon-dugme${not.sabit ? ' etkin' : ''}`, type: 'button',
+        'aria-label': not.sabit ? 'Sabitlemeyi kaldır' : 'Notu üste sabitle',
+        'aria-pressed': String(Boolean(not.sabit)),
+        title: not.sabit ? 'Sabitlemeyi kaldır' : 'Üste sabitle',
+        on: {
+          click: () => {
+            not.sabit = !not.sabit;
+            if (!not.sabit) delete not.sabit;
+            ciz();
+            kaydet();
+          },
+        },
+      }, ikon('sabitle'));
+      const kart = el('article', { class: `not${not.sabit ? ' not-sabit' : ''}`, dataset: { id: not.id } },
         alan, gorunum,
         el('footer', {}, zaman,
-          el('button', { class: 'ikon-dugme', type: 'button', 'aria-label': 'Notu sil', title: 'Sil', on: { click: () => sil(not) } }, ikon('sil'))));
+          el('span', { class: 'not-eylemler' },
+            sabitleDugme,
+            el('button', { class: 'ikon-dugme', type: 'button', 'aria-label': 'Notu sil', title: 'Sil', on: { click: () => sil(not) } }, ikon('sil')))));
       gorunum.hidden = true;
       if (not.metin.trim() && !yazmayaAcik) goster(); // panel açılırken var olan notlar biçimli gelir; yeni not yazmaya açık
       else requestAnimationFrame(() => boyutla(alan));
@@ -106,8 +143,10 @@ export default {
     }
 
     function ciz() {
-      pano.replaceChildren(...k.notlar.map((n) => kartKur(n)));
+      const sirali = [...k.notlar.filter((n) => n.sabit), ...k.notlar.filter((n) => !n.sabit)];
+      pano.replaceChildren(...sirali.map((n) => kartKur(n)));
       bos.hidden = k.notlar.length > 0;
+      kartDugmeGuncelle();
     }
 
     function yeni(dolu = { metin: '', imlec: 0 }) {
@@ -146,17 +185,24 @@ export default {
       bildir('Not silindi', { eylem: { ad: 'Geri al', fn: () => { k.notlar.splice(sira, 0, not); ciz(); kaydet(); } } });
     }
 
+    const kartSayac = el('span', { class: 'mono soluk' });
+    const kartDugme = el('button', {
+      class: 'dugme', type: 'button', hidden: true, title: 'Notlardaki "Soru :: Cevap" kartlarını çalış',
+      on: { click: () => kartlariCalis(k) },
+    }, ikon('kart'), 'Kartlar', kartSayac);
     const sablonDugme = el('button', {
       class: 'ikon-dugme', type: 'button', 'aria-label': 'Şablondan not', 'aria-haspopup': 'menu', title: 'Şablondan not',
       on: { click: sablonMenusu },
     }, ikon('asagi'));
-    ctx.ustSag.append(durum,
+    ctx.ustSag.append(durum, kartDugme,
       el('button', { class: 'dugme dugme-birincil', type: 'button', on: { click: () => yeni() } }, ikon('arti'), 'Not'),
       sablonDugme);
     govde.append(bos, pano);
     ciz();
 
-    const sayfaGizlendi = () => kaydet.hemen();
+    const sayfaGizlendi = () => {
+      if (kaydet.bekliyor()) kaydet.hemen({ keepalive: true });
+    };
     window.addEventListener('pagehide', sayfaGizlendi);
     return {
       odak: () => (pano.querySelector('textarea:not([hidden])') || ctx.ustSag.querySelector('.dugme-birincil'))?.focus({ preventScroll: true }),
