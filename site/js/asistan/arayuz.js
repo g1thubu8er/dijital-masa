@@ -126,15 +126,16 @@ export function asistanArayuzu({ kucuk = false } = {}) {
 
   let acikGoruldu = false;
   function ciz() {
-    orb.durum(s.durum === 'dinliyor' && s.sohbet ? 'sohbet' : (s.durum === 'bosta' && s.uyanik ? 'uyanik' : s.durum));
+    orb.durum(s.durum === 'bosta' && s.uyanik ? (s.sohbet ? 'sohbet' : 'uyanik') : s.durum);
     const mesgul = s.durum !== 'bosta';
-    altyazi.textContent = s.altyazi || DURUM_YAZISI[s.durum] || (asistan.tanimaVar ? 'Dokun ve konuş' : 'Dokun ve yaz');
-    sahne.dataset.durum = s.sohbet && s.durum === 'dinliyor' ? 'sohbet' : s.durum;
+    const sesAcik = asistan.tanimaVar();
+    altyazi.textContent = s.altyazi || DURUM_YAZISI[s.durum] || (sesAcik ? 'Doğrudan konuş' : 'Dokun ve yaz');
+    sahne.dataset.durum = s.durum === 'bosta' && s.uyanik ? 'sohbet' : s.durum;
     durdurDugme.hidden = !mesgul;
-    durdurDugme.title = s.sohbet && s.durum === 'dinliyor' ? 'Sohbeti bitir' : 'Durdur';
-    uyanDugme.hidden = mesgul || !asistan.tanimaVar;
+    durdurDugme.title = 'Durdur';
+    uyanDugme.hidden = mesgul || !sesAcik;
     uyanDugme.setAttribute('aria-pressed', String(s.uyanik));
-    uyanDugme.title = s.uyanik ? 'Masa diyerek çağır: açık (kapatmak için dokun)' : 'Masa diyerek çağır: kapalı (açmak için dokun)';
+    uyanDugme.title = s.uyanik ? 'Sürekli akıllı dinleme: açık (Masa demeden konuş; kapatmak için dokun)' : 'Sürekli akıllı dinleme: kapalı (açmak için dokun)';
     uyanDugme.setAttribute('aria-label', uyanDugme.title);
     uyanDugme.classList.toggle('as-yan-acik', s.uyanik);
     sohbetDugme.setAttribute('aria-expanded', String(s.panelAcik));

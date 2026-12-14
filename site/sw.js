@@ -2,7 +2,7 @@
 // son başarılı kopya. API verisi burada değil, api.js'te önbelleğe alınır: başka kökene (tünel)
 // giden isteklere hizmet çalışanı hiç karışmaz, bir tarayıcı kısıtı uygulamayı kilitleyemez.
 
-const ONBELLEK = 'dijital-masa-kabuk-5';
+const ONBELLEK = 'dijital-masa-kabuk-6';
 // Röle, bilgisayar kapalı/uyuyorsa ağ hatası değil 503/504 yanıtı verir (X-Masa-Cevrimdisi): bu da "ağ yok" sayılır.
 // Önbelleği olan sayfa için ağ beklemesi sınırlıdır; uyuyan bilgisayarın rölesi isteği 30 sn tutabilir.
 const AG_SURESI_MS = 6_000;
@@ -118,7 +118,8 @@ self.addEventListener('fetch', (olay) => {
   if (adres.origin !== self.location.origin || adres.pathname.includes('/api/')) return;
   olay.respondWith((async () => {
     const kayitli = await caches.match(istek, { ignoreSearch: true });
-    const belgeMi = istek.mode === 'navigate' || adres.pathname.endsWith('/') || adres.pathname.endsWith('.html');
+    const yerel = adres.hostname === '127.0.0.1' || adres.hostname === 'localhost';
+    const belgeMi = yerel || istek.mode === 'navigate' || adres.pathname.endsWith('/') || adres.pathname.endsWith('.html');
     const guncelle = async () => {
       const yanit = await agdan(istek, Boolean(kayitli));
       if (!ulasilamaz(yanit)) {

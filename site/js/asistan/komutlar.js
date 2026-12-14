@@ -11,7 +11,7 @@ export const sade = (m) => sadeUz(m).replace(/\s+/g, ' ').trim();
 
 const SAYI = { 1: ['bir'], 2: ['iki'], 3: ['uc'], 4: ['dort'], 5: ['bes'] };
 const BOLUMLER = [
-  ['konular', /\bkonu/], ['notlar', /\bnot(lar)?/], ['hatirlatma', /hatirlat/], ['pdf', /\bpdf/],
+  ['konular', /\bkonu/], ['notlar', /\bnot(lar)?|\bnoktalar/], ['hatirlatma', /hatirlat/], ['pdf', /\bpdf/],
   ['gorsel', /\b(gorsel|resim|fotograf)/], ['ses', /\bses\b|\bsesler|\bses kayit/], ['dosya', /\bdosya/],
 ];
 const HEDEF_SOZU = /\b(kart|klasor|ders|proje|grup|cekmece)\w*/;
@@ -185,38 +185,53 @@ export const uyandirmaCoz = (metin) => {
   return e ? e[1].trim() : null;
 };
 
-/** Sohbet kipini kibarca bitiren sözler ("teşekkürler", "bu kadar", "uyu", "tamam yeter"). */
-const KAPANIS = /^(tamam\s+(yeter|bu kadar|tesekkur\w*|sag\s*ol|kapat|bitti)|yeter(li)?|bu kadar|tesekkur\w*|sag\s*ol\w*|eyvallah|gorusuruz|uyu\w*|dinlemeyi birak|sessiz ol|kapat|iyi geceler|hosca kal)$/;
+/** Mikrofonu tamamen kapatan açık komutlar. */
+const MIKROFON_KAPAT = /^(mikrofon\w*\s+kapat|dinlemeyi\s+(kapat|birak|durdur)|sessiz\s+ol|sessize\s+al|uyu\w*|uykuya\s+gec|kendini\s+kapat)$/;
+/** Aktif sohbeti bitiren ama mikrofonu açık tutan nezaket/bitiş sözleri. */
+const SOHBET_BITIR = /^(tamam\s+(yeter|bu kadar|tesekkur\w*|sag\s*ol|bitti)|yeter(li)?|bu kadar|tesekkur\w*|sag\s*ol\w*|eyvallah|gorusuruz|iyi geceler|hosca kal)$/;
 /** Sürekli dinlemede yok sayılacak tek sözcüklü dolgu/gürültü. */
-const DOLGU = /^(hi+|hm+|hmm+|ee+|aa+|oo+|sey|yani|tamam|peki|dur|bir saniye|bi saniye|pardon|efendim|alo|ha|ya|of|eh|hmm|tamamdir|ok|okey|evet|hayir)$/;
-/** Dijital Masa, ders/proje çalışması ya da asistan etkileşimiyle ilgili alan/eylem sözcükleri. */
-const ALAKA = new RegExp(
+const DOLGU = /^(hi+|hm+|hmm+|ee+|aa+|oo+|sey|yani|tamam|peki|dur|bir saniye|bi saniye|pardon|efendim|alo|ha|ya|of|eh|tamamdir|ok|okey)$/;
+/** Boşta (ortam dinlemesinde) YALNIZ Dijital Masa, ders ve çalışma alanı sözcükleri tetikler. */
+const UYGULAMA_ALAKA = new RegExp(
   '\\b('
-  + 'not\\w*|konu\\w*|hatirlat\\w*|takvim\\w*|sinav\\w*|vize\\w*|final\\w*|odev\\w*|teslim\\w*|'
-  + 'odak\\w*|pdf\\w*|slayt\\w*|kitap\\w*|gorsel\\w*|resim\\w*|foto\\w*|kamera\\w*|ses\\w*|kayit\\w*|'
-  + 'dosya\\w*|kart\\w*|klasor\\w*|grup\\w*|cekmece\\w*|tekrar\\w*|cop\\w*|silinen\\w*|soru\\w*|'
-  + 'cevap\\w*|formul\\w*|sablon\\w*|yer imi|ders\\w*|proje\\w*|calis\\w*|plan\\w*|tempo\\w*|hedef\\w*|'
+  + 'dijital masa|not\\w*|konu\\w*|hatirlat\\w*|takvim\\w*|sinav\\w*|vize\\w*|final\\w*|odev\\w*|teslim\\w*|'
+  + 'odak\\w*|pdf\\w*|slayt\\w*|gorsel\\w*|fotograf\\w*|kamera\\w*|ses kayd\\w*|ses kayit\\w*|'
+  + 'dosya\\w*|kart\\w*|klasor\\w*|grup\\w*|cekmece\\w*|tekrar\\w*|cop\\w*|silinen\\w*|soru kart\\w*|'
+  + 'formul\\w*|sablon\\w*|yer imi|ders\\w*|proje\\w*|calis\\w*|sinav plan\\w*|siradaki|'
+  + 'laplace|fourier|bode|nyquist|integral|turev|matris|vektor|maxwell|devre|empedans|gerilim|guc sistem\\w*|'
+  + 'kac gun|ne kaldi|ne calis\\w*'
+  + ')\\b',
+);
+/** Aktif sohbet penceresinde (son etkileşimden sonraki ~45 sn) doğal takip sözcükleri de kabul edilir. */
+const TAKIP_ALAKA = new RegExp(
+  '\\b('
   + 'ekle\\w*|yaz\\w*|sil\\w*|degistir\\w*|duzenle\\w*|guncelle\\w*|tasi\\w*|adlandir\\w*|geri al|'
-  + 'ozet\\w*|oku\\w*|acikla\\w*|anlat\\w*|hesapla\\w*|coz\\w*|listele\\w*|goster\\w*|'
-  + 'kac gun|ne kaldi|ne var|siradaki|bitir\\w*|yarim|bitti|tamamla\\w*|isaretle\\w*|bagla\\w*|'
-  + 'ara\\w*|bul\\w*|buna|suna|buraya|buradaki|burada|onun|oradaki|orada|devam et|baska|hangisi|kac tane|'
-  + 'laplace|fourier|bode|nyquist|integral|turev|matris|vektor|maxwell|devre|empedans|akim|gerilim|guc'
+  + 'ozet\\w*|oku\\w*|acikla\\w*|anlat\\w*|hesapla\\w*|coz\\w*|listele\\w*|goster\\w*|ornek|'
+  + 'bitir\\w*|yarim|bitti|tamamla\\w*|isaretle\\w*|bagla\\w*|ara\\w*|bul\\w*|'
+  + 'buna|suna|buraya|buradaki|burada|onun|oradaki|orada|onu|bunu|devam|baska|peki|'
+  + 'neden|nasil|nedir|hangisi|kac tane|bir daha|kisaca|detayli|evet|hayir|tamam yap'
   + ')\\b',
 );
 
 /**
- * Sürekli sohbet kipinde duyulan sözün uygulamayla ilgili olup olmadığını belirler.
- * Dönüş: 'kapat' (sohbeti bitir) | 'yoksay' (yan konuşma/gürültü, tepki verme) | 'islem' (yürüt).
+ * Sürekli akıllı dinlemede duyulan sözün ne yapılacağını belirler ("Masa" demeden çalışır, yan konuşmaya karışmaz).
+ * Dönüş:
+ *   'mikrofon_kapat' — mikrofonu tamamen kapat
+ *   'sohbet_bitir'   — aktif sohbet penceresini daralt (mikrofon açık kalır)
+ *   'yoksay'         — yan konuşma/gürültü, tepki verme
+ *   'islem'          — komut veya asistan isteği olarak yürüt
  */
-export function ilgiliMi(metin, baglam) {
+export function ilgiliMi(metin, baglam, { aktifSohbet = false } = {}) {
   const n = sade(metin);
   if (!n || n.length < 2) return 'yoksay';
-  if (KAPANIS.test(n)) return 'kapat';
+  if (MIKROFON_KAPAT.test(n)) return 'mikrofon_kapat';
+  if (SOHBET_BITIR.test(n)) return aktifSohbet ? 'sohbet_bitir' : 'yoksay';
   if (uyandirmaCoz(metin) !== null) return 'islem';
   if (DOLGU.test(n)) return 'yoksay';
   if (coz(metin, baglam)) return 'islem';
   const adaylar = baglam?.adaylar || [];
   if (adaylar.length && hedefBul(metin, adaylar).durum !== 'yok') return 'islem';
-  if (ALAKA.test(n)) return 'islem';
+  if (UYGULAMA_ALAKA.test(n)) return 'islem';
+  if (aktifSohbet && (TAKIP_ALAKA.test(n) || String(metin).trim().endsWith('?'))) return 'islem';
   return 'yoksay';
 }

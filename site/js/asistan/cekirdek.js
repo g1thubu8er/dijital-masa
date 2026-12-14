@@ -7,7 +7,7 @@ import { api } from '../api.js';
 import { uzakMi } from '../uzak.js';
 import { coz, ilgiliMi, sade, uyandirmaCoz } from './komutlar.js';
 import {
-  altyaziOzeti, dinle, evetHayir, kaydetVeCoz, kayitVar, konus, okumaVar, okunacak, sesCal, tanimaVar, uyanikDinle,
+  altyaziOzeti, dinle, evetHayir, kaydetVeCoz, kayitVar, konus, okumaVar, okunacak, sesCal, surekliDinle, tanimaVar,
 } from './ses.js';
 import { yurut } from './yurut.js';
 
@@ -20,7 +20,8 @@ const YOKLAMA_MS = 700;
 const EN_COK_HATA = 6; // üst üste yoklama hatası: bilgisayar kapanmış sayılır
 const SAKLANAN = 30;
 const ALTYAZI_MS = 9000;
-const SOHBET_BEKLE_MS = 20_000; // sürekli sohbet kipinde ses gelmezse bu sürede uykuya döner
+const SOHBET_PENCERE_MS = 45_000; // son etkileşimden sonra 45 sn boyunca doğal takip sözleri kabul edilir
+const EKO_BEKLE_MS = 420; // asistan konuşmayı bitirince hoparlör yankısı geçsin diye kısa bekleme
 const SESSIZ_BELIRTEC = '[[SESSIZ]]';
 
 function yukle() {
@@ -57,6 +58,9 @@ let zamanlayici = null;
 let altyaziZamani = null;
 let dinleyici = null;
 let konusmayiKes = null;
+let sonEtkilesim = 0; // son komut/yanıt zamanı (45 sn içinde doğal takip soruları açık)
+let ekoZamani = null;
+let sonDinleDurumu = null; // Whisper hazır/kapalı değişince sürekli dinleyiciyi yeniden kurmak için
 const aboneler = new Set();
 const seviyeAboneleri = new Set();
 
@@ -202,43 +206,26 @@ function dinleAkilli({ ara = () => {}, bitti, hata, bekleMs = 10_000 }) {
   return dinle({ ara, seviye, bitti, hata });
 }
 
-/** Bir komut dinler ("Dinliyorum" sonrası, küreye dokununca ya da sürekli sohbet takibinde). */
-function komutDinle({ takip = false } = {}) {
-  if (!sesGirisVar()) { s.sohbet = false; ayarla('bosta'); return; }
+/** Bir komut dinler (küreye elle dokunulduğunda). */
+function komutDinle() {
+  if (!sesGirisVar()) { ayarla('bosta'); return; }
+  sonEtkilesim = Date.now();
   s.sohbet = true;
   ayarla('dinliyor');
-  altyaziYaz(takip ? 'Sohbette · konuş…' : 'Dinliyorum…', true);
+  altyaziYaz('Dinliyorum…', true);
   dinleyici = dinleAkilli({
-    bekleMs: takip ? SOHBET_BEKLE_MS : 10_000,
+    bekleMs: 12_000,
     ara: (metin) => altyaziYaz(metin, true),
     bitti: async (ham) => {
       dinleyici = null;
       const metin = String(ham || '').trim();
-      if (!metin) { s.sohbet = false; ayarla('bosta'); return; }
-      if (takip) {
-        let baglam = { adaylar: [], mevcut: {} };
-        try { baglam = await baglamAl(); } catch { /* ağ hatası */ }
-        const karar = ilgiliMi(metin, baglam);
-        if (karar === 'kapat') {
-          s.sohbet = false;
-          altyaziYaz('');
-          ayarla('bosta');
-          return;
-        }
-        if (karar === 'yoksay') {
-          // Yan konuşma / gürültü: tepki verme, sohbet dinlemesine sessizce devam et
-          if (s.sohbet) komutDinle({ takip: true });
-          else ayarla('bosta');
-          return;
-        }
-      }
+      if (!metin) { ayarla('bosta'); return; }
       const temiz = uyandirmaCoz(metin);
-      if (temiz === '') { await soyle('Dinliyorum.'); komutDinle({ takip: false }); return; }
-      gonder(temiz || metin, { sesli: true, takip });
+      if (temiz === '') { await soyle('Dinliyorum.'); komutDinle(); return; }
+      gonder(temiz || metin, { sesli: true, takip: false });
     },
     hata: (mesaj) => {
       dinleyici = null;
-      s.sohbet = false;
       ayarla('bosta');
       if (mesaj) { hataGoster(mesaj); panelAc(); } else altyaziYaz('');
     },
@@ -264,41 +251,91 @@ async function sor(soru) {
 
 /** Küreye dokunma: dinlemeyi başlatır / bitirir, konuşmayı keser; tanıma yoksa paneli açar. */
 function dinleDegistir() {
-  if (s.durum === 'konusuyor') { sesiKes(); s.sohbet = false; ayarla('bosta'); return; }
+  if (s.durum === 'konusuyor') { sesiKes(); ayarla('bosta'); return; }
   if (s.durum === 'dinliyor') { dinleyici?.durdur(); return; }
   if (s.durum !== 'bosta' || !sesGirisVar()) { panelAc(); return; }
-  komutDinle({ takip: false });
+  komutDinle();
 }
 
-// ------------------------------------------------------------- uyandırma sözü ("Masa")
+// ------------------------------------------------ kesintisiz akıllı dinleme ("Masa" zorunlu değil)
 let uyanikDenetim = null;
 
 function uyanikGuncelle() {
-  const olmali = s.uyanik && tanimaVar && s.durum === 'bosta' && !document.hidden;
-  if (olmali && !uyanikDenetim) {
-    uyanikDenetim = uyanikDinle({
-      tetik: () => { seviye(0.6); },
-      uyan: (kalan) => uyandi(kalan),
-      hata: (mesaj) => { uyanikKapat(); hataGoster(mesaj); panelAc(); },
-    });
-  } else if (!olmali && uyanikDenetim) {
+  clearTimeout(ekoZamani);
+  const acikOlmali = s.uyanik && sesGirisVar() && !document.hidden;
+  const calisabilir = acikOlmali && s.durum === 'bosta';
+
+  // Whisper durumu değiştiyse (ilk açılışta durum gelince) dinleyiciyi en iyi motora yükselt
+  if (uyanikDenetim && sonDinleDurumu !== s.dinleVar) {
     uyanikDenetim.durdur();
     uyanikDenetim = null;
   }
+
+  if (!acikOlmali) {
+    if (uyanikDenetim) { uyanikDenetim.durdur(); uyanikDenetim = null; }
+    return;
+  }
+  if (!uyanikDenetim) {
+    sonDinleDurumu = s.dinleVar;
+    uyanikDenetim = surekliDinle({
+      cozFn: s.dinleVar ? (blob) => api.asistanDinle(blob) : null,
+      seviye,
+      durum: (d) => { if (d === 'cozuluyor' && s.durum === 'bosta') altyaziYaz('Dinleniyor…', true); },
+      soz: (metin) => surekliSozGeldi(metin),
+      hata: (mesaj) => { uyanikKapat(); hataGoster(mesaj); panelAc(); },
+    });
+  }
+  if (calisabilir) {
+    // Asistan yeni konuştuysa yankı geçsin diye kısa süre bekleyip dinlemeye devam et
+    ekoZamani = setTimeout(() => {
+      if (s.durum === 'bosta' && s.uyanik && !document.hidden) uyanikDenetim?.devam();
+    }, EKO_BEKLE_MS);
+  } else {
+    uyanikDenetim.duraklat();
+  }
 }
 
-async function uyandi(kalan) {
-  uyanikDenetim?.durdur();
-  uyanikDenetim = null;
+async function surekliSozGeldi(ham) {
+  if (s.durum !== 'bosta') return;
+  const metin = String(ham || '').trim();
+  if (!metin) return;
+  let baglam = { adaylar: [], mevcut: {} };
+  try { baglam = await baglamAl(); } catch { /* ağ hatası */ }
+  const aktifSohbet = (Date.now() - sonEtkilesim) < SOHBET_PENCERE_MS;
+  const karar = ilgiliMi(metin, baglam, { aktifSohbet });
+  if (karar === 'mikrofon_kapat') {
+    uyanikKapat();
+    altyaziYaz('Dinleme kapatıldı');
+    return;
+  }
+  if (karar === 'sohbet_bitir') {
+    sonEtkilesim = 0;
+    s.sohbet = false;
+    altyaziYaz('');
+    bildir();
+    return;
+  }
+  if (karar === 'yoksay') {
+    if (s.altyazi === 'Dinleniyor…') altyaziYaz('');
+    return;
+  }
+  // Uygulamayla ilgili komut ya da aktif sohbet devamı: "Masa" demeden doğrudan yürüt!
+  uyanikDenetim?.duraklat();
+  sonEtkilesim = Date.now();
   s.sohbet = true;
-  ayarla('dinliyor'); // küre canlanır; uyanikGuncelle dinleyiciyi kapalı tutar
-  if (kalan) { gonder(kalan, { sesli: true, takip: false }); return; }
-  await soyle('Dinliyorum.');
-  komutDinle({ takip: false });
+  const temiz = uyandirmaCoz(metin);
+  if (temiz === '') {
+    await soyle('Dinliyorum.');
+    komutDinle();
+    return;
+  }
+  gonder(temiz || metin, { sesli: true, takip: true });
 }
 
 function uyanikKapat() {
   s.uyanik = false;
+  s.sohbet = false;
+  sonEtkilesim = 0;
   localStorage.setItem(UYANIK_ANAHTARI, '0');
   uyanikGuncelle();
   bildir();
@@ -306,12 +343,14 @@ function uyanikKapat() {
 
 async function uyanikDegistir() {
   if (s.uyanik) { uyanikKapat(); return; }
-  if (!tanimaVar) { hataGoster('Bu tarayıcıda ses tanıma yok (Chrome gerekir).'); panelAc(); return; }
+  if (!sesGirisVar()) { hataGoster('Bu tarayıcıda mikrofon kullanılamıyor.'); panelAc(); return; }
   s.uyanik = true;
+  s.sohbet = true;
+  sonEtkilesim = Date.now();
   localStorage.setItem(UYANIK_ANAHTARI, '1');
   bildir();
   hazirCumleleriYukle();
-  await soyle('Dinlemedeyim. Masa de.');
+  await soyle('Dinliyorum.');
   ayarla('bosta');
 }
 
@@ -380,22 +419,24 @@ function bitir(d) {
   s.takip = false;
   s.isteHata = false;
   if (sessiz) {
-    if (s.sohbet && sesGirisVar()) komutDinle({ takip: true });
-    else ayarla('bosta');
+    ayarla('bosta');
     return;
   }
-  if (cevap) altyaziYaz(altyaziOzeti(cevap));
-  const devamEt = () => {
-    if (sesli && s.sohbet && !hataOldu && sesGirisVar()) komutDinle({ takip: true });
-    else { s.sohbet = false; ayarla('bosta'); }
+  if (cevap) {
+    sonEtkilesim = Date.now();
+    altyaziYaz(altyaziOzeti(cevap));
+  }
+  const bittiSonra = () => {
+    if (!hataOldu) sonEtkilesim = Date.now();
+    ayarla('bosta'); // sürekli dinleme (uyanikGuncelle) 420 ms sonra otomatik devam eder
   };
   if (sesli && cevap) {
     const { metin, kisaldi } = okunacak(cevap);
     if (kisaldi) s.panelAcik = true;
     const ek = kisaldi && !/ekranda/i.test(metin) ? ' Ayrıntıları ekranda gösterdim.' : '';
-    oku(metin + ek, devamEt);
+    oku(metin + ek, bittiSonra);
   } else {
-    devamEt();
+    bittiSonra();
   }
 }
 
@@ -479,20 +520,13 @@ async function yerelDene(metin, sesli) {
   }
   s.sesli = false;
   if (!sonuc) {
-    if (sesli && s.sohbet && sesGirisVar()) komutDinle({ takip: true });
-    else { s.sohbet = false; ayarla('bosta'); }
+    ayarla('bosta');
     return niyet.tur === 'not' || niyet.tur === 'foto';
   }
   ekle({ tur: 'k', m: metin });
   ekle({ tur: 'arac', ad: 'hizli', ozet: sonuc.ozet, durum: 'ok', gunluk: null, geriAlindi: false });
-  if (niyet.tur === 'iptal') {
-    s.sohbet = false;
-    ayarla('bosta');
-  } else if (sesli && s.sohbet && sesGirisVar()) {
-    komutDinle({ takip: true }); // tek seferde bitirme: tekrar "Masa" demeden sonraki komutu dinle
-  } else {
-    ayarla('bosta');
-  }
+  if (niyet.tur !== 'iptal') sonEtkilesim = Date.now();
+  ayarla('bosta'); // sürekli akıllı dinleme otomatik devam eder ("Masa" gerekmez)
   return true;
 }
 
@@ -575,5 +609,5 @@ export const asistan = {
   panelKapat,
   panelDegistir: () => (s.panelAcik ? panelKapat() : panelAc()),
   calisiyor: () => s.durum !== 'bosta',
-  tanimaVar,
+  tanimaVar: () => sesGirisVar(),
 };

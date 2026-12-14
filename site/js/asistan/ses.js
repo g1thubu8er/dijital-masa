@@ -366,3 +366,216 @@ export function kaydetVeCoz({
     },
   };
 }
+
+/**
+ * Kesintisiz akıllı dinleme ("Masa" demeden, mikrofon açık olduğu sürece sürekli dinler).
+ * - Sunucuda yerel GPU Whisper varsa (`cozFn` + `kayitVar`): tek mikrofon akışıyla sürekli VAD;
+ *   konuşma bitince (~0.95 sn sessizlik) segmenti Whisper'a yollar, boş/gürültü gelirse hiç durmadan dinlemeye devam eder.
+ * - Whisper yoksa (`tanimaVar`): sürekli SpeechRecognition, her kesin cümleyi `soz(metin)` ile iletir.
+ * Döner: { duraklat(), devam(), durdur() } — asistan konuşurken/düşünürken duraklatılır, sonra eko bekleyip devam eder.
+ */
+export function surekliDinle({
+  cozFn = null, soz, seviye = () => {}, durum = () => {}, hata = () => {},
+}) {
+  if (cozFn && kayitVar) {
+    let aktif = true;
+    let durakli = false;
+    let cozuluyor = false;
+    let akis = null;
+    let sesCtx = null;
+    let kaydedici = null;
+    let parcalar = [];
+    let zamanlayici = null;
+    let taban = 0.01;
+    let baslangic = 0;
+    let sonSes = 0;
+    let konusmaMs = 0;
+    let tepeRms = 0;
+    const ADIM_MS = 50;
+    const SESSIZLIK_MS = 950;
+    const AZAMI_MS = 18_000;
+
+    const parcayiBitir = (iptal = false) => {
+      const k = kaydedici;
+      kaydedici = null;
+      if (!k || k.state === 'inactive') return;
+      if (iptal) {
+        k.onstop = null;
+        try { k.stop(); } catch { /* */ }
+        parcalar = [];
+        return;
+      }
+      try { k.stop(); } catch { /* */ }
+    };
+
+    const baslatSegment = () => {
+      if (!akis || kaydedici || durakli || cozuluyor || !aktif) return;
+      const tur = kayitTuru();
+      parcalar = [];
+      konusmaMs = 0;
+      tepeRms = 0;
+      baslangic = performance.now();
+      sonSes = baslangic;
+      const k = new MediaRecorder(akis, tur ? { mimeType: tur } : undefined);
+      k.ondataavailable = (o) => { if (o.data.size) parcalar.push(o.data); };
+      k.onstop = async () => {
+        const veri = parcalar;
+        const sure = konusmaMs;
+        const tepe = tepeRms;
+        parcalar = [];
+        seviye(0);
+        if (!aktif || durakli || !veri.length) return;
+        // Kısa tıkırtı / öksürük / tıklama seslerini Whisper'a bile göndermeden at
+        if (sure < 240 || tepe < Math.max(0.024, taban * 2.5)) return;
+        cozuluyor = true;
+        durum('cozuluyor');
+        try {
+          const blob = new Blob(veri, { type: k.mimeType || 'audio/webm' });
+          const metin = await cozFn(blob);
+          if (aktif && !durakli && metin && metin.trim()) soz(metin.trim());
+        } catch {
+          // Geçici çözümleme hatası: dinlemeyi kapatma, sessizce devam et
+        } finally {
+          cozuluyor = false;
+          if (aktif && !durakli) durum('hazir');
+        }
+      };
+      kaydedici = k;
+      k.start(200);
+    };
+
+    navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    }).then((stream) => {
+      if (!aktif) { stream.getTracks().forEach((t) => t.stop()); return; }
+      akis = stream;
+      sesCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const analiz = sesCtx.createAnalyser();
+      analiz.fftSize = 1024;
+      sesCtx.createMediaStreamSource(stream).connect(analiz);
+      const buf = new Float32Array(analiz.fftSize);
+      durum('hazir');
+
+      zamanlayici = setInterval(() => {
+        if (!aktif || durakli || cozuluyor) { seviye(0); return; }
+        analiz.getFloatTimeDomainData(buf);
+        let top = 0;
+        for (let i = 0; i < buf.length; i += 1) top += buf[i] * buf[i];
+        const rms = Math.sqrt(top / buf.length);
+        const simdi = performance.now();
+        const esik = Math.max(0.018, taban * 2.25);
+
+        if (!kaydedici) {
+          // Konuşma yokken gürültü tabanını yavaşça güncelle
+          if (rms < esik) taban = Math.min(0.03, Math.max(0.004, taban * 0.94 + rms * 0.06));
+          if (rms > esik) {
+            baslatSegment();
+            konusmaMs = ADIM_MS;
+            tepeRms = rms;
+            seviye(Math.min(1, rms * 9));
+          } else {
+            seviye(0);
+          }
+          return;
+        }
+
+        if (rms > tepeRms) tepeRms = rms;
+        if (rms > esik) {
+          sonSes = simdi;
+          konusmaMs += ADIM_MS;
+          seviye(Math.min(1, rms * 9));
+        } else {
+          seviye(Math.min(0.15, rms * 4));
+        }
+        if (simdi - sonSes >= SESSIZLIK_MS || simdi - baslangic >= AZAMI_MS) {
+          parcayiBitir(false);
+        }
+      }, ADIM_MS);
+    }).catch((h) => {
+      aktif = false;
+      hata(h?.name === 'NotAllowedError' ? HATALAR['not-allowed'] : 'Mikrofon açılamadı.');
+    });
+
+    return {
+      duraklat() {
+        durakli = true;
+        parcayiBitir(true);
+        seviye(0);
+      },
+      devam() {
+        if (!aktif) return;
+        durakli = false;
+        durum('hazir');
+      },
+      durdur() {
+        aktif = false;
+        durakli = true;
+        clearInterval(zamanlayici);
+        parcayiBitir(true);
+        akis?.getTracks().forEach((t) => t.stop());
+        sesCtx?.close().catch(() => {});
+        akis = null;
+        sesCtx = null;
+        seviye(0);
+      },
+    };
+  }
+
+  // Yedek: tarayıcı SpeechRecognition ile kesintisiz dinleme ("Masa" zorunlu değil)
+  let calisiyor = true;
+  let durakli = false;
+  let t = null;
+  let yeniden = null;
+  let zorlanma = 0;
+
+  function baslat() {
+    if (!calisiyor || durakli || !Tanima) return;
+    t = new Tanima();
+    t.lang = 'tr-TR';
+    t.continuous = true;
+    t.interimResults = false;
+    t.onresult = (olay) => {
+      zorlanma = 0;
+      if (durakli || !calisiyor) return;
+      for (let i = olay.resultIndex; i < olay.results.length; i += 1) {
+        if (!olay.results[i].isFinal) continue;
+        const metin = String(olay.results[i][0]?.transcript || '').trim();
+        if (metin) soz(metin);
+      }
+    };
+    t.onerror = (olay) => {
+      if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(olay.error)) {
+        calisiyor = false;
+        hata(HATALAR[olay.error] || 'Mikrofon kullanılamıyor.');
+      } else if (olay.error === 'network') {
+        zorlanma += 1;
+      }
+    };
+    t.onend = () => {
+      if (!calisiyor || durakli) return;
+      yeniden = setTimeout(baslat, YENIDEN_MS + Math.min(zorlanma, 6) * 1500);
+    };
+    try { t.start(); } catch { yeniden = setTimeout(baslat, 1000); }
+  }
+  baslat();
+
+  return {
+    duraklat() {
+      durakli = true;
+      clearTimeout(yeniden);
+      try { t?.abort(); } catch { /* */ }
+    },
+    devam() {
+      if (!calisiyor || !durakli) return;
+      durakli = false;
+      clearTimeout(yeniden);
+      yeniden = setTimeout(baslat, 150);
+    },
+    durdur() {
+      calisiyor = false;
+      durakli = true;
+      clearTimeout(yeniden);
+      try { t?.abort(); } catch { /* */ }
+    },
+  };
+}
