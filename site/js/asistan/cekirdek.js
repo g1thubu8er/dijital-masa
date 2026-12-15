@@ -109,9 +109,10 @@ function ekranDurumu() {
 }
 const degistir = (m, alanlar) => Object.assign(m, alanlar, { surum: (m.surum || 0) + 1 });
 
-function tazele() { // asistan veriyi değiştirdi: önbellekteki listeler eskimesin
+function tazele() { // asistan veriyi değiştirdi: önbellekteki listeler ve açık ekran hemen güncellensin
   api.klasorler().catch(() => {});
   api.dizin().catch(() => {});
+  window.dispatchEvent(new Event('dm:yenile'));
 }
 
 // ------------------------------------------------------------------- ses
@@ -250,6 +251,7 @@ function dinleTek() {
 
 async function sor(soru) {
   await soyle(soru);
+  await new Promise((r) => setTimeout(r, EKO_BEKLE_MS));
   return dinleTek();
 }
 

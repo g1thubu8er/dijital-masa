@@ -123,8 +123,10 @@ export function coz(metin, baglam) {
   }
 
   // ---- not ekleme: "<kart> kartına not al: …" / "not al <kart> kartına: …" / "<kart> kartına yaz: …"
-  const fiil = u.match(NOT_FIILI);
-  const kisa = u.match(/^(.*?\b(?:kart|klasor|ders|proje)\w*)\s+(?:a\s+|e\s+)?(?:su(?:nu)?\s+|bunu\s+)?(yaz|ekle|kaydet)\w*/);
+  // "hakkında / özet / hazırla / açıkla / çalış" içeren üretken istekler Claude'a bırakılır (asistan kendi yazsın).
+  const uretken = /\b(hakkinda|ozet\w*|hazirla\w*|acikla\w*|anlat\w*|ders notu|calisma notu|cikart|cikar)\b/.test(n);
+  const fiil = uretken ? null : u.match(NOT_FIILI);
+  const kisa = uretken ? null : u.match(/^(.*?\b(?:kart|klasor|ders|proje)\w*)\s+(?:a\s+|e\s+)?(?:su(?:nu)?\s+|bunu\s+)?(yaz|ekle|kaydet)\w*/);
   if (fiil || (kisa && !ACMA.test(u.slice(0, kisa[1].length)) && !/\b(fotograf|foto|resim|gorsel|kamera)\w*/.test(u.slice(0, kisa[1].length)))) {
     let onceki;
     let sonra;
