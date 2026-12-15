@@ -13,9 +13,9 @@ const ORNEK_CUMLELER = [
 ];
 
 const ESIK_SECENEK = [
-  ['esnek', 'Esnek (%42)'],
-  ['dengeli', 'Dengeli (%52)'],
-  ['siki', 'Sıkı (%62)'],
+  ['esnek', 'Esnek (%48)'],
+  ['dengeli', 'Dengeli (%56)'],
+  ['siki', 'Sıkı (%64)'],
 ];
 
 const SES_SECENEK = [
@@ -41,7 +41,7 @@ export async function sesAyariAc() {
     hiz: asistan.durum.sesHizi,
     duyarlilik: asistan.durum.duyarlilik,
     dogrudan_komut: true,
-    takip_sn: 120,
+    takip_sn: 25,
     yanki_iptali: true,
     muzik_kis: true,
     askida: false,
@@ -305,7 +305,7 @@ export async function sesAyariAc() {
   );
 
   const takipSecici = el('div', { class: 'secici', role: 'radiogroup', 'aria-label': 'Sohbet takip süresi' },
-    [[30, '30 sn'], [120, '2 dk'], [300, '5 dk']].flatMap(([sn, ad]) => {
+    [[15, '15 sn'], [25, '25 sn'], [60, '1 dk']].flatMap(([sn, ad]) => {
       const id = `takip-sn-${sn}`;
       const r = el('input', { type: 'radio', name: 'takip-sn', id, value: String(sn), checked: Number(genelAyar.takip_sn) === sn });
       r.addEventListener('change', () => { if (r.checked) genelKaydet({ takip_sn: sn }, `Takip penceresi ${ad}`); });
