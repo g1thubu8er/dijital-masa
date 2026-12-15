@@ -340,7 +340,7 @@ const UYGULAMA_ALAKA = new RegExp(
   + 'odak\\w*|pdf\\w*|slayt\\w*|gorsel\\w*|fotograf\\w*|kamera\\w*|ses kayd\\w*|ses kayit\\w*|'
   + 'dosya\\w*|kart\\w*|klasor\\w*|grup\\w*|cekmece\\w*|tekrar\\w*|cop\\w*|silinen\\w*|soru kart\\w*|'
   + 'formul\\w*|sablon\\w*|yer imi|ders\\w*|proje\\w*|calis\\w*|sinav plan\\w*|siradaki|'
-  + 'tarayici\\w*|google\\w*|youtube\\w*|wikipedia\\w*|vikipedi\\w*|github\\w*|internet\\w*|web\\w*|site\\w*|link\\w*|ekran goruntusu|'
+  + 'tarayici\\w*|google\\w*|youtube\\w*|wikipedia\\w*|vikipedi\\w*|github\\w*|internet\\w*|web\\w*|site\\w*|link\\w*|ekran goruntusu|indir\\w*|'
   + 'laplace|fourier|bode|nyquist|integral|turev|matris|vektor|maxwell|devre|empedans|gerilim|guc sistem\\w*|'
   + 'kac gun|ne kaldi|ne calis\\w*'
   + ')\\b',
@@ -350,7 +350,7 @@ const TAKIP_ALAKA = new RegExp(
   '\\b('
   + 'ekle\\w*|yaz\\w*|sil\\w*|degistir\\w*|duzenle\\w*|guncelle\\w*|tasi\\w*|adlandir\\w*|geri al|'
   + 'ozet\\w*|oku\\w*|acikla\\w*|anlat\\w*|hesapla\\w*|coz\\w*|listele\\w*|goster\\w*|ornek|'
-  + 'bitir\\w*|yarim|bitti|tamamla\\w*|isaretle\\w*|bagla\\w*|ara\\w*|bul\\w*|tikla\\w*|kaydir\\w*|kapat\\w*|'
+  + 'bitir\\w*|yarim|bitti|tamamla\\w*|isaretle\\w*|bagla\\w*|ara\\w*|bul\\w*|tikla\\w*|kaydir\\w*|kapat\\w*|indir\\w*|'
   + 'buna|suna|buraya|buradaki|burada|onun|oradaki|orada|onu|bunu|devam|baska|peki|'
   + 'neden|nasil|nedir|hangisi|kac tane|bir daha|kisaca|detayli|evet|hayir|tamam yap'
   + ')\\b',
