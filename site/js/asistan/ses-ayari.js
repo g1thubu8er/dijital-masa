@@ -44,6 +44,7 @@ export async function sesAyariAc() {
     takip_sn: 120,
     yanki_iptali: true,
     muzik_kis: true,
+    askida: false,
   };
   try {
     const [p, g] = await Promise.all([
@@ -255,7 +256,9 @@ export async function sesAyariAc() {
   const servisDurum = el('p', {
     class: 'mono soluk ses-durum-yazi',
     text: asistan.durum.arkaDinleme
-      ? 'Arka plan sistem servisi aktif · Uygulama kapalıyken de dinler'
+      ? (genelAyar.askida
+        ? 'Sistem servisi ASKIDA · Uyandırmak için “Masa selamun aleyküm” de'
+        : 'Sistem servisi AKTİF · Askıya almak için “Teşekkürler Masa” de')
       : 'Tarayıcı dinleme kipi · Sistem servisi çalışmıyor',
   });
 
@@ -264,6 +267,20 @@ export async function sesAyariAc() {
     cb.addEventListener('change', () => degisti(cb.checked));
     return el('label', { class: 'ses-kilit-satir', for: id }, cb, el('span', { text: etiket }));
   };
+
+  const askiSatir = anahtarKutu(
+    'as-askida',
+    'Asistanı askıya al (yalnız “Masa selamun aleyküm” ile uyanır)',
+    genelAyar.askida,
+    (v) => {
+      genelKaydet({ askida: v }, v ? 'Asistan askıya alındı' : 'Asistan aktifleştirildi');
+      if (asistan.durum.arkaDinleme) {
+        servisDurum.textContent = v
+          ? 'Sistem servisi ASKIDA · Uyandırmak için “Masa selamun aleyküm” de'
+          : 'Sistem servisi AKTİF · Askıya almak için “Teşekkürler Masa” de';
+      }
+    },
+  );
 
   const aecSatir = anahtarKutu(
     'as-aec-etkin',
@@ -336,6 +353,7 @@ export async function sesAyariAc() {
     el('section', { class: 'ses-bolum' },
       el('strong', { text: '1. Arka plan dinleme ve müzik/yankı iptali' }),
       servisDurum,
+      askiSatir,
       aecSatir,
       muzikKisSatir,
       dogrudanSatir,
