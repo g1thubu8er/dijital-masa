@@ -181,6 +181,7 @@ export default {
     const tazele = setInterval(ciz, 60000); // "geçti" işaretleri güncel kalsın
     return {
       odak: () => metin.focus({ preventScroll: true }),
+      yenile: () => ciz(),
       yik: () => { clearInterval(tazele); kaydet.hemen(); },
     };
   },

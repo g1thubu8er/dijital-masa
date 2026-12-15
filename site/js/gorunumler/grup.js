@@ -165,6 +165,18 @@ export async function grupGorunum(grupId, ctx) {
   gozcu.observe(alan);
   ciz();
 
+  async function yenile() {
+    const g = await api.klasorler();
+    const yeniGrup = (g.gruplar || []).find((x) => x.id === grupId);
+    if (!yeniGrup) { ctx.geri(); return; }
+    gecisle(() => {
+      klasorler = g.klasorler;
+      grup = yeniGrup;
+      kok.setAttribute('aria-label', grup.ad);
+      document.title = `${grup.ad} · Dijital Masa`;
+    });
+  }
+
   return {
     el: kok,
     rota: { seviye: 1, grup: grupId },
@@ -174,6 +186,7 @@ export async function grupGorunum(grupId, ctx) {
       (son || izgara.querySelector('.kutu-bag'))?.focus({ preventScroll: true });
     },
     eklendi: boyutla,
+    yenile,
     yik: () => {
       gozcu.disconnect();
       secim.yik();

@@ -185,6 +185,10 @@ export default {
     ciz();
     return {
       odak: () => (pano.querySelector('button') || karsimaGetir).focus({ preventScroll: true }),
+      yenile: () => {
+        ciz();
+        if (isik) (k.ogeler.gorsel.length ? isik.yenile() : isik.kapat());
+      },
       yik: () => {
         kaldir();
         document.removeEventListener('paste', yapistir);

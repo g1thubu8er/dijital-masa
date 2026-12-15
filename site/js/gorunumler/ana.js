@@ -315,6 +315,15 @@ export async function anaGorunum(ctx) {
   ciz();
   asistanKure.baslat();
 
+  async function yenile() {
+    const g = await api.klasorler();
+    gecisle(() => {
+      klasorler = g.klasorler;
+      gruplar = g.gruplar || [];
+      sira = g.sira || [];
+    });
+  }
+
   return {
     el: kok,
     rota: { seviye: 0 },
@@ -329,6 +338,7 @@ export async function anaGorunum(ctx) {
       (son || izgara.querySelector('.kutu-bag'))?.focus({ preventScroll: true });
     },
     eklendi: boyutla,
+    yenile,
     yik: () => {
       document.removeEventListener('keydown', boslukBasti);
       document.removeEventListener('keyup', boslukBirakti);

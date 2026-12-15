@@ -171,6 +171,29 @@ export default {
       }
     }
 
+    function listeYenile() {
+      const ogeler = k.ogeler.pdf;
+      bos.hidden = ogeler.length > 0;
+      yerlesim.hidden = ogeler.length === 0;
+      liste.replaceChildren(...ogeler.map((o) => el('li', {},
+        el('button', {
+          class: 'dosya-satir', type: 'button', dataset: { ad: o.ad },
+          'aria-current': o.ad === secili ? 'true' : null,
+          on: { click: () => ac(o.ad) },
+        },
+        el('span', { class: 'satir-ad', text: adGovde(o.ad) }),
+        el('span', { class: 'mono soluk satir-alt', text: `${ilerleme(o)}${boyutYaz(o.boyut)} · ${tarihYaz(o.degisme)}` })))));
+      if (!ogeler.length) {
+        acik?.yik();
+        acik = null;
+        okuyucuAlani.replaceChildren();
+        return;
+      }
+      if (!secili || !ogeler.some((o) => o.ad === secili) || !acik) {
+        ac(ogeler.some((o) => o.ad === secili) ? secili : ogeler[0].ad);
+      }
+    }
+
     ctx.ustSag.append(el('button', {
       class: 'dugme dugme-birincil', type: 'button', on: { click: () => dosyaSec(KABUL.pdf, yukle) },
     }, ikon('yukle'), 'Yükle'));
@@ -179,6 +202,7 @@ export default {
     ciz();
     return {
       odak: () => liste.querySelector('[aria-current] button, [aria-current]')?.focus({ preventScroll: true }),
+      yenile: listeYenile,
       /** Aramadan gelindi (panel.js): aranan PDF'i, sonuç sayfasında aç. */
       hedef: (h) => { if (h.ad && k.ogeler.pdf.some((o) => o.ad === h.ad)) ac(h.ad, h.sayfa); },
       yik: () => {

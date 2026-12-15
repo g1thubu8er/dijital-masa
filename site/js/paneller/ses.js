@@ -312,6 +312,10 @@ export default {
 
     return {
       odak: () => kayitDugme.focus({ preventScroll: true }),
+      yenile: () => {
+        if (liste.querySelector('input')) return;
+        ciz();
+      },
       yik: () => {
         yikildi = true;
         kaldir();

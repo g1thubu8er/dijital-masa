@@ -76,6 +76,18 @@ export async function klasorGorunum(klasorId, ctx) {
 
   ciz();
 
+  async function yenile() {
+    try {
+      klasor = await api.detay(klasorId);
+    } catch {
+      ctx.geri();
+      return;
+    }
+    kok.setAttribute('aria-label', klasor.ad);
+    document.title = `${klasor.ad} · Dijital Masa`;
+    ciz();
+  }
+
   return {
     el: kok,
     rota: { seviye: 1, klasor: klasorId },
@@ -84,6 +96,7 @@ export async function klasorGorunum(klasorId, ctx) {
       const son = ctx.sonPanel && izgara.querySelector(`.kart[data-panel="${ctx.sonPanel}"]`);
       (son || izgara.querySelector('.kart'))?.focus({ preventScroll: true });
     },
+    yenile,
     yik: () => birakmaKaldir(),
   };
 }

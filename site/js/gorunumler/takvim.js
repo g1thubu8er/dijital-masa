@@ -309,6 +309,12 @@ export async function takvimGorunum(ctx) {
     rota: { seviye: 1, takvim: true },
     kaynak: () => null,
     odak: () => izgara.querySelector(`[data-gun="${secili}"]`)?.focus({ preventScroll: true }),
+    yenile: async () => {
+      await yukle();
+      izgaraCiz();
+      const aktifEl = document.activeElement;
+      if (!aktifEl || !ayrinti.contains(aktifEl) || aktifEl.tagName !== 'INPUT') ayrintiCiz();
+    },
     yik: () => {}, // dinleyiciler kök öğeye bağlı; görünümle birlikte kalkar
   };
 }

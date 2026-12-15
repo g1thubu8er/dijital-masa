@@ -109,10 +109,15 @@ function ekranDurumu() {
 }
 const degistir = (m, alanlar) => Object.assign(m, alanlar, { surum: (m.surum || 0) + 1 });
 
-function tazele() { // asistan veriyi değiştirdi: önbellekteki listeler ve açık ekran hemen güncellensin
-  api.klasorler().catch(() => {});
-  api.dizin().catch(() => {});
-  window.dispatchEvent(new Event('dm:yenile'));
+let tazeleZamani = null;
+function tazele() { // asistan veriyi değiştirdi: önbellekteki listeler ve açık ekran hemen yerinde güncellensin
+  clearTimeout(tazeleZamani);
+  tazeleZamani = setTimeout(() => {
+    tazeleZamani = null;
+    api.klasorler().catch(() => {});
+    api.dizin().catch(() => {});
+    window.dispatchEvent(new Event('dm:yenile'));
+  }, 120);
 }
 
 // ------------------------------------------------------------------- ses
@@ -376,7 +381,10 @@ function olayIsle(o) {
   } else if (o.t === 'arac') {
     ekle({ tur: 'arac', ad: o.ad, ozet: o.ozet, durum: o.durum, gunluk: o.gunluk || null, geriAlindi: false });
     if (o.durum === 'ok') altyaziYaz(o.ozet, true);
-    if (o.durum === 'ok' && o.gunluk) s.degisti = true;
+    if (o.durum === 'ok' && (o.degisti || o.gunluk)) {
+      s.degisti = true;
+      tazele(); // iş bitmesini beklemeden değişikliği anında ekrana yansıt
+    }
   } else if (o.t === 'git') {
     window.dispatchEvent(new CustomEvent('dm:git', { detail: o.hash })); // uygulama.js adresi doğrulayıp ekranı açar
   } else if (o.t === 'onay') {

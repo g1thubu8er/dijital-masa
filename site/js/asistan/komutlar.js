@@ -114,10 +114,12 @@ export function coz(metin, baglam) {
   }
 
   // ---- genel arama: "ara laplace", "laplace ara", "aramayı aç"
+  // Web/tarayıcı aramaları ("YouTube'da ...", "Google'da ...", "internette ...") modele (tarayici_ara) bırakılır.
+  const webArama = /\b(google\w*|youtube\w*|wikipedia\w*|vikipedi\w*|duckduckgo|github\w*|web\w*|internet\w*|tarayici\w*|site\w*)\b/.test(n);
   if (/^(arama\w*\s+(?:ac|goster)|ara)$/.test(n)) return { tur: 'ara', sorgu: '' };
-  const araBas = m.match(/^\s*ara(?:ma\s+yap)?[\s:,-]+(.{2,60})$/i);
+  const araBas = webArama ? null : m.match(/^\s*ara(?:ma\s+yap)?[\s:,-]+(.{2,60})$/i);
   if (araBas && araBas[1].trim().split(/\s+/).length <= 5) return { tur: 'ara', sorgu: araBas[1].trim() };
-  const araSon = m.match(/^(.{2,60}?)\s+(?:ara|arat)\s*[.!?]?$/i);
+  const araSon = webArama ? null : m.match(/^(.{2,60}?)\s+(?:ara|arat)\s*[.!?]?$/i);
   if (araSon && !/\b(kart|klasor|ders|proje|grup|not)\w*/i.test(araSon[1]) && araSon[1].trim().split(/\s+/).length <= 4) {
     return { tur: 'ara', sorgu: araSon[1].trim() };
   }
@@ -200,6 +202,7 @@ const UYGULAMA_ALAKA = new RegExp(
   + 'odak\\w*|pdf\\w*|slayt\\w*|gorsel\\w*|fotograf\\w*|kamera\\w*|ses kayd\\w*|ses kayit\\w*|'
   + 'dosya\\w*|kart\\w*|klasor\\w*|grup\\w*|cekmece\\w*|tekrar\\w*|cop\\w*|silinen\\w*|soru kart\\w*|'
   + 'formul\\w*|sablon\\w*|yer imi|ders\\w*|proje\\w*|calis\\w*|sinav plan\\w*|siradaki|'
+  + 'tarayici\\w*|google\\w*|youtube\\w*|wikipedia\\w*|vikipedi\\w*|github\\w*|internet\\w*|web\\w*|site\\w*|link\\w*|ekran goruntusu|'
   + 'laplace|fourier|bode|nyquist|integral|turev|matris|vektor|maxwell|devre|empedans|gerilim|guc sistem\\w*|'
   + 'kac gun|ne kaldi|ne calis\\w*'
   + ')\\b',
@@ -209,7 +212,7 @@ const TAKIP_ALAKA = new RegExp(
   '\\b('
   + 'ekle\\w*|yaz\\w*|sil\\w*|degistir\\w*|duzenle\\w*|guncelle\\w*|tasi\\w*|adlandir\\w*|geri al|'
   + 'ozet\\w*|oku\\w*|acikla\\w*|anlat\\w*|hesapla\\w*|coz\\w*|listele\\w*|goster\\w*|ornek|'
-  + 'bitir\\w*|yarim|bitti|tamamla\\w*|isaretle\\w*|bagla\\w*|ara\\w*|bul\\w*|'
+  + 'bitir\\w*|yarim|bitti|tamamla\\w*|isaretle\\w*|bagla\\w*|ara\\w*|bul\\w*|tikla\\w*|kaydir\\w*|kapat\\w*|'
   + 'buna|suna|buraya|buradaki|burada|onun|oradaki|orada|onu|bunu|devam|baska|peki|'
   + 'neden|nasil|nedir|hangisi|kac tane|bir daha|kisaca|detayli|evet|hayir|tamam yap'
   + ')\\b',

@@ -47,6 +47,8 @@ const ctx = {
 let aktif = null;
 let mesgul = false;
 let bekleyen = false;
+let yenileniyor = false;
+let yenileBekliyor = false;
 let derinlik = 0; // uygulama içinde kaç adım ileri gidildi (geri tuşu için)
 
 function rotaCoz(hash) {
@@ -196,6 +198,39 @@ async function rotaDegisti() {
   if (bekleyen) {
     bekleyen = false;
     rotaDegisti();
+  } else if (yenileBekliyor) {
+    yenileBekliyor = false;
+    yerindeYenile();
+  }
+}
+
+async function yerindeYenile() {
+  if (eslesmeBekliyor() || !aktif) return;
+  if (mesgul || yenileniyor) {
+    yenileBekliyor = true;
+    return;
+  }
+  yenileniyor = true;
+  try {
+    if (aktif.yenile) {
+      // Yerinde güncelle: küre/sohbet paneli, kaydırma konumu ve aktif etkileşim bozulmaz.
+      await aktif.yenile();
+    } else {
+      const elAktif = document.activeElement;
+      if (yaziAlanindaMi(elAktif) && !elAktif?.closest?.('.as-panel')) return;
+      const hedef = aktif.rota;
+      const yeni = await kur(hedef);
+      aktif.yik?.();
+      sahne.replaceChildren(yeni.el);
+      yeni.eklendi?.();
+      aktif = yeni;
+    }
+  } catch { /* arka plan tazeleme hatası yok sayılır */ } finally {
+    yenileniyor = false;
+    if (yenileBekliyor && !mesgul) {
+      yenileBekliyor = false;
+      yerindeYenile();
+    }
   }
 }
 
@@ -208,22 +243,12 @@ window.addEventListener('dm:git', (olay) => {
   if (!aktif || !ayni(aktif.rota, rota)) git(rota);
 });
 window.addEventListener('dm:simdi', () => { if (!eslesmeBekliyor()) simdiAc(ctx); });
-window.addEventListener('dm:yenile', async () => {
-  if (eslesmeBekliyor() || mesgul || !aktif) return;
-  // Kullanıcı bir not ya da form alanına yazıyorsa elindeki yazıyı bozma (asistan sohbet kutusu hariç)
-  const elAktif = document.activeElement;
-  if (yaziAlanindaMi(elAktif) && !elAktif?.closest?.('.as-panel')) return;
-  mesgul = true;
-  try {
-    const hedef = aktif.rota;
-    const yeni = await kur(hedef);
-    aktif.yik?.();
-    sahne.replaceChildren(yeni.el);
-    yeni.eklendi?.();
-    aktif = yeni;
-  } catch { /* arka plan tazeleme hatası yok sayılır */ } finally {
-    mesgul = false;
-  }
+window.addEventListener('dm:yenile', () => yerindeYenile());
+window.addEventListener('dm:esitlendi', () => yerindeYenile());
+let sonGizli = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) sonGizli = Date.now();
+  else if (sonGizli && Date.now() - sonGizli > 8000) yerindeYenile();
 });
 window.addEventListener('dm:ara', (olay) => { if (!eslesmeBekliyor()) aramaAc(ctx, String(olay.detail || '')); });
 window.addEventListener('dm:odak', async (olay) => {

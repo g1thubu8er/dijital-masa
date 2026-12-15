@@ -206,6 +206,12 @@ export default {
     window.addEventListener('pagehide', sayfaGizlendi);
     return {
       odak: () => (pano.querySelector('textarea:not([hidden])') || ctx.ustSag.querySelector('.dugme-birincil'))?.focus({ preventScroll: true }),
+      yenile: () => {
+        // Kullanıcı bir not kartında aktif olarak yazıyorsa elindeki metni kesme; odak dışarıdaysa anında çiz
+        const aktifEl = document.activeElement;
+        if (aktifEl && pano.contains(aktifEl) && aktifEl.tagName === 'TEXTAREA') return;
+        ciz();
+      },
       yik: () => {
         window.removeEventListener('pagehide', sayfaGizlendi);
         // boş notları bırakma

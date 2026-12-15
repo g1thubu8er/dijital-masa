@@ -74,6 +74,7 @@ export default {
     ciz();
     return {
       odak: () => liste.querySelector('.dosya-ac')?.focus({ preventScroll: true }),
+      yenile: () => ciz(),
       yik: kaldir,
     };
   },

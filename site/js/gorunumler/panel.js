@@ -12,6 +12,7 @@ export async function panelGorunum(klasorId, panelAdi, ctx) {
 
   const ustSag = el('div', { class: 'ust-sag' });
   const govde = el('div', { class: `panel-govde panel-${panelAdi}` });
+  const klasorAdEl = el('span', { class: 'mono soluk', text: klasor.ad });
   const kok = el('section', { class: `gorunum panel ${temaSinifi()}`, 'aria-label': `${klasor.ad} · ${panel.baslik}` },
     el('header', { class: 'ust' },
       el('button', {
@@ -20,7 +21,7 @@ export async function panelGorunum(klasorId, panelAdi, ctx) {
       }, ikon('geri')),
       el('div', { class: 'baslik-grup' },
         el('h1', { text: panel.baslik }),
-        el('span', { class: 'mono soluk', text: klasor.ad })),
+        klasorAdEl),
       ustSag),
     govde);
 
@@ -46,6 +47,19 @@ export async function panelGorunum(klasorId, panelAdi, ctx) {
   };
   window.addEventListener('dm:arama-hedef', hedefeGit);
 
+  async function yenile() {
+    try {
+      Object.assign(klasor, await api.detay(klasorId));
+    } catch {
+      ctx.geri();
+      return;
+    }
+    klasorAdEl.textContent = klasor.ad;
+    kok.setAttribute('aria-label', `${klasor.ad} · ${panel.baslik}`);
+    document.title = `${klasor.ad} · ${panel.baslik} · Dijital Masa`;
+    kurulu.yenile?.();
+  }
+
   return {
     el: kok,
     rota: { seviye: 2, klasor: klasorId, panel: panelAdi },
@@ -54,6 +68,7 @@ export async function panelGorunum(klasorId, panelAdi, ctx) {
       kurulu.odak?.();
       hedefeGit();
     },
+    yenile,
     yik: () => {
       window.removeEventListener('dm:arama-hedef', hedefeGit);
       kurulu.yik?.();

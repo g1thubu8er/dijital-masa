@@ -307,6 +307,10 @@ export default {
     listeCiz();
     return {
       odak: () => (k.konular.length ? liste.querySelector('.kutucuk') : girdi)?.focus({ preventScroll: true }),
+      yenile: () => {
+        if (liste.querySelector('.konu-duzen')) return;
+        listeCiz();
+      },
       yik: () => kaydet.hemen(),
     };
   },
