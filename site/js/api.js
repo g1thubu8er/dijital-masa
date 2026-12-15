@@ -288,6 +288,37 @@ export const api = {
     if (!yanit.ok) throw new Error(veri.hata || `Ses çözülemedi (${yanit.status})`);
     return String(veri.metin || '').trim();
   },
+  asistanSesProfili: () => asistanOku('/api/asistan/ses-profili'),
+  asistanSesProfiliAyar: (veri) => istek('PUT', '/api/asistan/ses-profili', veri, { kuyruksuz: true }),
+  asistanSesProfiliSil: () => istek('DELETE', '/api/asistan/ses-profili', {}, { kuyruksuz: true }),
+  asistanSesProfiliOrnek: async (blob) => {
+    let yanit = null;
+    try {
+      yanit = await fetch(`${sunucuKoku()}/api/asistan/ses-profili/ornek`, {
+        method: 'POST',
+        headers: { ...BASLIK, ...yetkiBasliklari(), 'Content-Type': blob.type || 'audio/webm' },
+        body: blob,
+      });
+    } catch { /* aşağıda */ }
+    if (!yanit || ulasilamaz(yanit)) throw ulasilamadiHatasi();
+    const veri = await yanit.json().catch(() => ({}));
+    if (!yanit.ok) throw new Error(veri.hata || `Örnek kaydedilemedi (${yanit.status})`);
+    return veri;
+  },
+  asistanSesProfiliTest: async (blob) => {
+    let yanit = null;
+    try {
+      yanit = await fetch(`${sunucuKoku()}/api/asistan/ses-profili/test`, {
+        method: 'POST',
+        headers: { ...BASLIK, ...yetkiBasliklari(), 'Content-Type': blob.type || 'audio/webm' },
+        body: blob,
+      });
+    } catch { /* aşağıda */ }
+    if (!yanit || ulasilamaz(yanit)) throw ulasilamadiHatasi();
+    const veri = await yanit.json().catch(() => ({}));
+    if (!yanit.ok) throw new Error(veri.hata || `Ses test edilemedi (${yanit.status})`);
+    return veri;
+  },
   /** Yanıtı Piper ile Türkçe okuyan WAV (Blob); hata fırlatırsa arayüz tarayıcı sesine döner. */
   asistanSes: async (metin) => {
     let yanit = null;

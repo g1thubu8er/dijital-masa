@@ -505,3 +505,79 @@
     background: #fff;
   }
 }
+
+/* ------------------------------------------- ses duyarlılığı ve ses profili */
+.ses-ayari-pencere {
+  width: min(36rem, calc(100vw - 2rem));
+}
+
+.ses-bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--b3);
+  padding: var(--b4) 0;
+  border-top: 1px solid var(--cizgi);
+}
+
+.ses-olcer {
+  position: relative;
+  height: 10px;
+  border-radius: var(--r-tam);
+  background: var(--yuzey-guclu);
+  overflow: hidden;
+}
+
+.ses-olcer-dolgu {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: var(--murekkep);
+  border-radius: var(--r-tam);
+  transition: width 60ms linear;
+}
+
+.ses-olcer-esik {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--murekkep);
+  opacity: 0.75;
+}
+
+.ses-not,
+.ses-durum-yazi {
+  margin: 0;
+  font-size: var(--t-xs);
+}
+
+.ses-kilit-satir {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--b2);
+  cursor: pointer;
+}
+
+.ses-kilit-satir input {
+  accent-color: var(--murekkep);
+}
+
+.ses-ornek-cumle {
+  margin: 0;
+  padding: var(--b3);
+  border: 1px solid var(--cizgi);
+  border-radius: var(--r-md);
+  background: var(--yuzey);
+  font-size: var(--t-sm);
+}
+
+.ses-test-sonuc {
+  margin: 0;
+  font-size: var(--t-sm);
+}
+
+.ses-dugmeler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--b2);
+}

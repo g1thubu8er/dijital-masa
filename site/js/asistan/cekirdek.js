@@ -14,6 +14,7 @@ import { yurut } from './yurut.js';
 const KAYIT = 'tezgah:asistan';
 const MODEL_ANAHTARI = 'tezgah:asistan-model';
 const UYANIK_ANAHTARI = 'tezgah:asistan-uyanik';
+const DUYARLILIK_ANAHTARI = 'tezgah:asistan-duyarlilik';
 // Sık söylenen kısa cümleler önceden üretilip bellekte tutulur: anında çalınır (sunucu sesi ~2 sn sürer)
 const HAZIR_CUMLELER = ['Dinliyorum.', 'Tamam.', 'Hazır. Çek de.', 'Hangi kart?', 'Ne yazayım?', 'Ana ekran.', 'Takvim.', 'Bulamadım.'];
 const YOKLAMA_MS = 700;
@@ -52,7 +53,9 @@ const s = {
   sonCevap: '',
   sesVar: false,
   dinleVar: false, // sunucuda yerel faster-whisper hazır mı
-  uyanik: localStorage.getItem(UYANIK_ANAHTARI) !== '0', // "Masa" deyince uyan: varsayılan AÇIK, düğmeyle kapatılırsa hatırlanır
+  duyarlilik: ['yakin', 'dengeli', 'hassas'].includes(localStorage.getItem(DUYARLILIK_ANAHTARI)) ? localStorage.getItem(DUYARLILIK_ANAHTARI) : 'dengeli',
+  sesProfili: { etkin: false, esik: 'dengeli', esik_degeri: 0.52, ornek_sayisi: 0, hazir: false },
+  uyanik: localStorage.getItem(UYANIK_ANAHTARI) !== '0', // sürekli akıllı dinleme: varsayılan AÇIK, düğmeyle kapatılırsa hatırlanır
 };
 let zamanlayici = null;
 let altyaziZamani = null;
@@ -60,6 +63,7 @@ let dinleyici = null;
 let konusmayiKes = null;
 let sonEtkilesim = 0; // son komut/yanıt zamanı (45 sn içinde doğal takip soruları açık)
 let ekoZamani = null;
+let disDuraklama = false; // ses tanıtma penceresi açıkken sürekli dinleme duraklar
 let sonDinleDurumu = null; // Whisper hazır/kapalı değişince sürekli dinleyiciyi yeniden kurmak için
 const aboneler = new Set();
 const seviyeAboneleri = new Set();
@@ -263,7 +267,7 @@ let uyanikDenetim = null;
 function uyanikGuncelle() {
   clearTimeout(ekoZamani);
   const acikOlmali = s.uyanik && sesGirisVar() && !document.hidden;
-  const calisabilir = acikOlmali && s.durum === 'bosta';
+  const calisabilir = acikOlmali && s.durum === 'bosta' && !disDuraklama;
 
   // Whisper durumu değiştiyse (ilk açılışta durum gelince) dinleyiciyi en iyi motora yükselt
   if (uyanikDenetim && sonDinleDurumu !== s.dinleVar) {
@@ -279,6 +283,7 @@ function uyanikGuncelle() {
     sonDinleDurumu = s.dinleVar;
     uyanikDenetim = surekliDinle({
       cozFn: s.dinleVar ? (blob) => api.asistanDinle(blob) : null,
+      duyarlilikAl: () => s.duyarlilik,
       seviye,
       durum: (d) => { if (d === 'cozuluyor' && s.durum === 'bosta') altyaziYaz('Dinleniyor…', true); },
       soz: (metin) => surekliSozGeldi(metin),
@@ -288,7 +293,7 @@ function uyanikGuncelle() {
   if (calisabilir) {
     // Asistan yeni konuştuysa yankı geçsin diye kısa süre bekleyip dinlemeye devam et
     ekoZamani = setTimeout(() => {
-      if (s.durum === 'bosta' && s.uyanik && !document.hidden) uyanikDenetim?.devam();
+      if (s.durum === 'bosta' && s.uyanik && !document.hidden && !disDuraklama) uyanikDenetim?.devam();
     }, EKO_BEKLE_MS);
   } else {
     uyanikDenetim.duraklat();
@@ -570,6 +575,7 @@ async function durumuYenile() {
     s.kalan = d.kalan;
     s.sesVar = Boolean(d.ses);
     s.dinleVar = Boolean(d.dinle);
+    if (d.ses_profili) s.sesProfili = d.ses_profili;
     if (s.uyanik) hazirCumleleriYukle();
     uyanikGuncelle();
     if (!d.hazir && !s.mesajlar.some((m) => m.yok)) ekle({ tur: 'hata', m: 'Claude Code bu bilgisayarda bulunamadı.', yok: true });
@@ -596,6 +602,14 @@ export const asistan = {
   seviyeAbone: (f) => { seviyeAboneleri.add(f); return () => seviyeAboneleri.delete(f); },
   ayarla,
   modelSec: (model) => { s.model = model === 'guclu' ? 'guclu' : 'hizli'; localStorage.setItem(MODEL_ANAHTARI, s.model); bildir(); },
+  duyarlilikSec: (deger) => {
+    if (!['yakin', 'dengeli', 'hassas'].includes(deger)) return;
+    s.duyarlilik = deger;
+    localStorage.setItem(DUYARLILIK_ANAHTARI, deger);
+    bildir();
+  },
+  sesProfiliGuncelle: (p) => { if (p) { s.sesProfili = p; bildir(); } },
+  dinlemeDuraklat: (dur) => { disDuraklama = Boolean(dur); uyanikGuncelle(); },
   yaz: (metin) => gonder(metin, { sesli: false }),
   dinleDegistir,
   uyanikDegistir,

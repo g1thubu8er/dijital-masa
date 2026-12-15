@@ -6,6 +6,7 @@ import { uzakMi } from '../uzak.js';
 import { asistan } from './cekirdek.js';
 import { markdownCiz } from './md.js';
 import { orbOlustur } from './orb.js';
+import { sesAyariAc } from './ses-ayari.js';
 
 const ORNEKLER = [
   'Bu haftanın hatırlatmalarını özetle',
@@ -48,12 +49,13 @@ export function asistanArayuzu({ kucuk = false } = {}) {
   const alan = el('textarea', { class: 'girdi as-alan', rows: 1, maxlength: 4000, placeholder: 'Yaz ya da küreye dokunup konuş', 'aria-label': 'İstek' });
   const gonderDugme = el('button', { class: 'dugme dugme-birincil as-gonder', type: 'submit', text: 'Gönder' });
   const form = el('form', { class: 'as-giris' }, alan, gonderDugme);
+  const sesAyariDugme = ikonDugme('mikrofon', 'Ses duyarlılığı ve ses profili', () => sesAyariAc());
   const gunlukDugme = ikonDugme('liste', 'Asistanın yaptığı değişiklikler', () => gunlugiAc());
   const kapatDugme = ikonDugme('kapat', 'Paneli kapat (Esc)', () => asistan.panelKapat());
   const panel = el('aside', { class: kucuk ? 'as-panel as-panel-yuzen' : 'as-panel', 'aria-label': 'Asistan sohbeti', hidden: true },
     el('header', { class: 'as-panel-ust' },
       el('div', { class: 'as-panel-baslik' }, el('strong', { text: 'Asistan' }), sayac),
-      el('div', { class: 'as-panel-sag' }, secici, gunlukDugme, kapatDugme)),
+      el('div', { class: 'as-panel-sag' }, secici, sesAyariDugme, gunlukDugme, kapatDugme)),
     gunlukKutu, akis, form);
 
   const elemanlar = new WeakMap(); // mesaj -> {surum, el}: değişmeyen kart yeniden kurulmaz (tıklama kaybolmasın)
@@ -138,6 +140,10 @@ export function asistanArayuzu({ kucuk = false } = {}) {
     uyanDugme.title = s.uyanik ? 'Sürekli akıllı dinleme: açık (Masa demeden konuş; kapatmak için dokun)' : 'Sürekli akıllı dinleme: kapalı (açmak için dokun)';
     uyanDugme.setAttribute('aria-label', uyanDugme.title);
     uyanDugme.classList.toggle('as-yan-acik', s.uyanik);
+    sesAyariDugme.classList.toggle('as-yan-acik', Boolean(s.sesProfili?.etkin));
+    sesAyariDugme.title = s.sesProfili?.etkin
+      ? `Ses kilidi aktif (${s.sesProfili.ornek_sayisi} örnek) · Duyarlılık ayarları`
+      : 'Ses duyarlılığı ve kişisel ses profili';
     sohbetDugme.setAttribute('aria-expanded', String(s.panelAcik));
     sohbetDugme.classList.toggle('as-yan-acik', s.panelAcik);
     panel.hidden = !s.panelAcik;

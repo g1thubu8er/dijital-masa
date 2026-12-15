@@ -367,6 +367,13 @@ export function kaydetVeCoz({
   };
 }
 
+/** Dış ses koruması / mikrofon duyarlılığı ön ayarları (VAD eşik, SNR çarpanı ve en kısa süre). */
+export const DUYARLILIK_AYARLARI = {
+  yakin: { ad: 'Yakın (Sıkı)', tabanMin: 0.034, carpan: 3.1, tepeMin: 0.045, minSure: 300, sessizlikMs: 850 },
+  dengeli: { ad: 'Dengeli', tabanMin: 0.020, carpan: 2.35, tepeMin: 0.028, minSure: 250, sessizlikMs: 950 },
+  hassas: { ad: 'Hassas', tabanMin: 0.012, carpan: 1.85, tepeMin: 0.017, minSure: 200, sessizlikMs: 1100 },
+};
+
 /**
  * Kesintisiz akıllı dinleme ("Masa" demeden, mikrofon açık olduğu sürece sürekli dinler).
  * - Sunucuda yerel GPU Whisper varsa (`cozFn` + `kayitVar`): tek mikrofon akışıyla sürekli VAD;
@@ -375,7 +382,7 @@ export function kaydetVeCoz({
  * Döner: { duraklat(), devam(), durdur() } — asistan konuşurken/düşünürken duraklatılır, sonra eko bekleyip devam eder.
  */
 export function surekliDinle({
-  cozFn = null, soz, seviye = () => {}, durum = () => {}, hata = () => {},
+  cozFn = null, duyarlilikAl = () => 'dengeli', soz, seviye = () => {}, durum = () => {}, hata = () => {},
 }) {
   if (cozFn && kayitVar) {
     let aktif = true;
@@ -392,8 +399,8 @@ export function surekliDinle({
     let konusmaMs = 0;
     let tepeRms = 0;
     const ADIM_MS = 50;
-    const SESSIZLIK_MS = 950;
     const AZAMI_MS = 18_000;
+    const ayar = () => DUYARLILIK_AYARLARI[duyarlilikAl()] || DUYARLILIK_AYARLARI.dengeli;
 
     const parcayiBitir = (iptal = false) => {
       const k = kaydedici;
@@ -425,8 +432,9 @@ export function surekliDinle({
         parcalar = [];
         seviye(0);
         if (!aktif || durakli || !veri.length) return;
-        // Kısa tıkırtı / öksürük / tıklama seslerini Whisper'a bile göndermeden at
-        if (sure < 240 || tepe < Math.max(0.024, taban * 2.5)) return;
+        // Kısa tıkırtı / öksürük / uzak dış sesleri Whisper'a bile göndermeden at
+        const a = ayar();
+        if (sure < a.minSure || tepe < Math.max(a.tepeMin, taban * (a.carpan + 0.35))) return;
         cozuluyor = true;
         durum('cozuluyor');
         try {
@@ -463,11 +471,12 @@ export function surekliDinle({
         for (let i = 0; i < buf.length; i += 1) top += buf[i] * buf[i];
         const rms = Math.sqrt(top / buf.length);
         const simdi = performance.now();
-        const esik = Math.max(0.018, taban * 2.25);
+        const a = ayar();
+        const esik = Math.max(a.tabanMin, taban * a.carpan);
 
         if (!kaydedici) {
           // Konuşma yokken gürültü tabanını yavaşça güncelle
-          if (rms < esik) taban = Math.min(0.03, Math.max(0.004, taban * 0.94 + rms * 0.06));
+          if (rms < esik) taban = Math.min(0.035, Math.max(0.004, taban * 0.94 + rms * 0.06));
           if (rms > esik) {
             baslatSegment();
             konusmaMs = ADIM_MS;
@@ -487,7 +496,7 @@ export function surekliDinle({
         } else {
           seviye(Math.min(0.15, rms * 4));
         }
-        if (simdi - sonSes >= SESSIZLIK_MS || simdi - baslangic >= AZAMI_MS) {
+        if (simdi - sonSes >= a.sessizlikMs || simdi - baslangic >= AZAMI_MS) {
           parcayiBitir(false);
         }
       }, ADIM_MS);
@@ -577,5 +586,68 @@ export function surekliDinle({
       clearTimeout(yeniden);
       try { t?.abort(); } catch { /* */ }
     },
+  };
+}
+
+/** Ses tanıtma ve test için kısa (varsayılan 3,8 sn) mikrofon kaydı alır; { bitir(), iptal(), sonuc: Promise<Blob> }. */
+export function sesOrnegiKaydet({ sureMs = 3800, seviye = () => {} } = {}) {
+  let akis = null;
+  let sesCtx = null;
+  let kaydedici = null;
+  let saat = null;
+  let otomatik = null;
+  let iptalMi = false;
+  const parcalar = [];
+
+  const temizle = () => {
+    clearInterval(saat);
+    clearTimeout(otomatik);
+    akis?.getTracks().forEach((t) => t.stop());
+    sesCtx?.close().catch(() => {});
+    akis = null;
+    sesCtx = null;
+    seviye(0);
+  };
+
+  let cozDis = null;
+  let redDis = null;
+  const sonuc = new Promise((coz, red) => { cozDis = coz; redDis = red; });
+
+  navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  }).then((stream) => {
+    if (iptalMi) { stream.getTracks().forEach((t) => t.stop()); cozDis(null); return; }
+    akis = stream;
+    const tur = kayitTuru();
+    kaydedici = new MediaRecorder(stream, tur ? { mimeType: tur } : undefined);
+    kaydedici.ondataavailable = (o) => { if (o.data.size) parcalar.push(o.data); };
+    kaydedici.onstop = () => {
+      temizle();
+      if (iptalMi || !parcalar.length) { cozDis(null); return; }
+      cozDis(new Blob(parcalar, { type: kaydedici.mimeType || 'audio/webm' }));
+    };
+    kaydedici.start(200);
+    sesCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const analiz = sesCtx.createAnalyser();
+    analiz.fftSize = 1024;
+    sesCtx.createMediaStreamSource(stream).connect(analiz);
+    const buf = new Float32Array(analiz.fftSize);
+    saat = setInterval(() => {
+      if (!sesCtx) return;
+      analiz.getFloatTimeDomainData(buf);
+      let top = 0;
+      for (let i = 0; i < buf.length; i += 1) top += buf[i] * buf[i];
+      seviye(Math.sqrt(top / buf.length));
+    }, 50);
+    otomatik = setTimeout(() => { if (kaydedici && kaydedici.state !== 'inactive') kaydedici.stop(); }, sureMs);
+  }).catch((h) => {
+    temizle();
+    redDis(new Error(h?.name === 'NotAllowedError' ? HATALAR['not-allowed'] : 'Mikrofon açılamadı.'));
+  });
+
+  return {
+    sonuc,
+    bitir: () => { if (kaydedici && kaydedici.state !== 'inactive') kaydedici.stop(); },
+    iptal: () => { iptalMi = true; if (kaydedici && kaydedici.state !== 'inactive') { try { kaydedici.stop(); } catch { /* */ } } else { temizle(); cozDis?.(null); } },
   };
 }
