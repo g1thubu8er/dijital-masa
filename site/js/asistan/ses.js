@@ -124,9 +124,9 @@ export function konus(metin, { seviye = () => {}, bitti = () => {} } = {}) {
 
 /** "evet/onayla/tamam" → true; "hayır/reddet/iptal/vazgeç" → false; anlaşılmadıysa null. */
 export function evetHayir(metin) {
-  const m = metin.toLocaleLowerCase('tr-TR');
-  if (/\b(hayır|hayir|reddet|iptal|vazgeç|vazgec|yapma|olmaz|istemiyorum)\b/.test(m)) return false;
-  if (/\b(evet|onayla|onaylıyorum|onayliyorum|tamam|olur|yap|sil|devam)\b/.test(m)) return true;
+  const m = String(metin || '').toLocaleLowerCase('tr-TR');
+  if (/\b(hayır|hayir|reddet|iptal|vazgeç|vazgec|yapma|olmaz|istemiyorum|dur|yok|olmasın|olmasin)\b/.test(m)) return false;
+  if (/\b(evet|onay|onayla|onaylıyorum|onayliyorum|tamam|olur|yap|sil|devam|kabul|tabi|tabii|aynen|uygula|aç|ac|kapat|başlat|baslat|peki|doğru|dogru)\b/.test(m)) return true;
   return null;
 }
 

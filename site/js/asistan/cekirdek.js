@@ -192,19 +192,34 @@ function oku(metin, sonra = () => {}) {
 
 function sesliOnay(m) {
   if (m.yerel && uzakMi()) { oku('Bu onayı bilgisayarda vermelisin.'); return; }
-  oku(`Onayın gerekiyor. ${okunacak(m.ozet).metin} Onaylıyor musun?`, () => {
-    if (m.karar !== null || !tanimaVar) return;
+  const dinleCevap = (tekrar) => {
+    if (m.karar !== null || !sesGirisVar()) return;
     ayarla('dinliyor');
-    dinleyici = dinle({
-      seviye,
+    altyaziYaz('Evet ya da hayır de…', true);
+    calTonu('uyan');
+    dinleyici = dinleAkilli({
+      bekleMs: tekrar ? 8000 : 10_000,
       bitti: (metin) => {
         dinleyici = null;
+        if (m.karar !== null) return;
         const karar = evetHayir(metin);
-        if (karar === null) { ayarla('onay'); oku('Anlayamadım; kartı ekrandan onayla ya da reddet.'); return; }
-        onayVer(m, karar);
+        if (karar !== null) {
+          onayVer(m, karar);
+          return;
+        }
+        if (!tekrar) {
+          oku('Anlayamadım, onaylıyor musun? Evet ya da hayır de.', () => dinleCevap(true));
+        } else {
+          ayarla('onay');
+          altyaziYaz('Onayın gerekiyor', true);
+          oku('Anlayamadım; kartı ekrandan onayla ya da reddet.');
+        }
       },
       hata: () => { dinleyici = null; if (m.karar === null) ayarla('onay'); },
     });
+  };
+  oku(`Onayın gerekiyor. ${okunacak(m.ozet).metin} Onaylıyor musun?`, () => {
+    setTimeout(() => dinleCevap(false), EKO_BEKLE_MS);
   });
 }
 
@@ -404,7 +419,7 @@ function olayIsle(o) {
     s.panelAcik = true;
     altyaziYaz('Onayın gerekiyor', true);
     ayarla('onay');
-    if (s.sesli) sesliOnay(m);
+    if (s.sesli || (!s.arkaDinleme && s.uyanik && sesGirisVar())) sesliOnay(m);
   } else if (o.t === 'onay_sonuc') {
     const kart = s.mesajlar.find((m) => m.tur === 'onay' && m.id === o.id);
     if (kart) degistir(kart, { karar: o.karar });
