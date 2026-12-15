@@ -226,7 +226,14 @@ export async function sesAyariAc() {
     } catch (h) { hataBildir(h); }
   }
 
-  // --------------------------------------------------- 3. Asistan sesi ve okuma hızı
+  // --------------------------------------------------- 3. Dinleme kipi, asistan sesi ve hızı
+  const kipSecici = el('div', { class: 'secici', role: 'radiogroup', 'aria-label': 'Dinleme kipi' },
+    [['siri', 'Siri (“Masa” ile uyan)'], ['serbest', 'Serbest (sürekli)']].flatMap(([deger, ad]) => {
+      const id = `dinleme-kip-${deger}`;
+      const r = el('input', { type: 'radio', name: 'dinleme-kip', id, value: deger, checked: (asistan.durum.siriKipi ? 'siri' : 'serbest') === deger });
+      r.addEventListener('change', () => { if (r.checked) asistan.siriKipiSec(deger === 'siri'); });
+      return [r, el('label', { for: id, text: ad })];
+    }));
   const sesSecici = el('div', { class: 'secici', role: 'radiogroup', 'aria-label': 'Asistan sesi' },
     SES_SECENEK.flatMap(([deger, ad]) => {
       const id = `tts-ses-${deger}`;
@@ -244,9 +251,10 @@ export async function sesAyariAc() {
 
   const kapatDugme = el('button', { class: 'dugme', type: 'button', text: 'Kapat', on: { click: () => pencere.close() } });
   const pencere = pencereKur(
-    el('h2', { text: 'Ses ayarları ve dış ses koruması' }),
+    el('h2', { text: 'Ses ayarları ve Siri kipi' }),
     el('section', { class: 'ses-bolum' },
-      el('strong', { text: '1. Mikrofon duyarlılığı (dış ses eşiği)' }),
+      el('strong', { text: '1. Uyandırma ve mikrofon duyarlılığı' }),
+      kipSecici,
       duyarlilikSecici,
       olcer,
       olcerNot),

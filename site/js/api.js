@@ -273,6 +273,7 @@ export const api = {
   asistanIs: (id, sonra) => asistanOku(`/api/asistan/is/${encodeURIComponent(id)}?sonra=${sonra}`),
   asistanOnay: (id, onay, karar) => istek('POST', `/api/asistan/is/${encodeURIComponent(id)}/onay`, { onay, karar }, { kuyruksuz: true }),
   asistanIptal: (id) => istek('POST', `/api/asistan/is/${encodeURIComponent(id)}/iptal`, {}, { kuyruksuz: true }),
+  asistanHizli: (veri) => istek('POST', '/api/asistan/hizli', veri, { kuyruksuz: true }),
   /** Ses kaydını yerel Whisper (faster-whisper) ile yüksek doğrulukla Türkçe metne çevirir. */
   asistanDinle: async (blob) => {
     let yanit = null;

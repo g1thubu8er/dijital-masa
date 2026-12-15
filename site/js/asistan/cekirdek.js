@@ -7,7 +7,7 @@ import { api } from '../api.js';
 import { uzakMi } from '../uzak.js';
 import { coz, ilgiliMi, sade, uyandirmaCoz } from './komutlar.js';
 import {
-  altyaziOzeti, dinle, evetHayir, kaydetVeCoz, kayitVar, konus, okumaVar, okunacak, sesCal, surekliDinle, tanimaVar,
+  altyaziOzeti, calTonu, dinle, evetHayir, kaydetVeCoz, kayitVar, konus, okumaVar, okunacak, sesCal, surekliDinle, tanimaVar,
 } from './ses.js';
 import { yurut } from './yurut.js';
 
@@ -17,14 +17,16 @@ const UYANIK_ANAHTARI = 'tezgah:asistan-uyanik';
 const DUYARLILIK_ANAHTARI = 'tezgah:asistan-duyarlilik';
 const SES_SESI_ANAHTARI = 'tezgah:asistan-ses-sesi';
 const SES_HIZI_ANAHTARI = 'tezgah:asistan-ses-hizi';
+const SIRI_ANAHTARI = 'tezgah:asistan-siri';
 // Sık söylenen kısa cümleler önceden üretilip bellekte tutulur: anında çalınır (sunucu sesi ~2 sn sürer)
 const HAZIR_CUMLELER = ['Dinliyorum.', 'Tamam.', 'Hazır. Çek de.', 'Hangi kart?', 'Ne yazayım?', 'Ana ekran.', 'Takvim.', 'Bulamadım.'];
-const YOKLAMA_MS = 350;
+const YOKLAMA_MS = 180;
 const EN_COK_HATA = 6; // üst üste yoklama hatası: bilgisayar kapanmış sayılır
 const SAKLANAN = 30;
 const ALTYAZI_MS = 9000;
-const SOHBET_PENCERE_MS = 45_000; // son etkileşimden sonra 45 sn boyunca doğal takip sözleri kabul edilir
-const EKO_BEKLE_MS = 420; // asistan konuşmayı bitirince hoparlör yankısı geçsin diye kısa bekleme
+const SOHBET_PENCERE_MS = 45_000; // serbest kipte son etkileşimden sonra 45 sn boyunca takip açık
+const SIRI_TAKIP_MS = 25_000; // Siri kipinde "Masa" dedikten sonra 25 sn boyunca tekrar "Masa" demeden devam
+const EKO_BEKLE_MS = 320; // asistan konuşmayı bitirince hoparlör yankısı geçsin diye kısa bekleme
 const SESSIZ_BELIRTEC = '[[SESSIZ]]';
 
 function yukle() {
@@ -59,7 +61,8 @@ const s = {
   sesSesi: localStorage.getItem(SES_SESI_ANAHTARI) === 'emel' ? 'emel' : 'ahmet',
   sesHizi: ['0.9', '1.0', '1.15', '1.25'].includes(localStorage.getItem(SES_HIZI_ANAHTARI)) ? localStorage.getItem(SES_HIZI_ANAHTARI) : '1.0',
   sesProfili: { etkin: false, esik: 'dengeli', esik_degeri: 0.52, ornek_sayisi: 0, hazir: false },
-  uyanik: localStorage.getItem(UYANIK_ANAHTARI) !== '0', // sürekli akıllı dinleme: varsayılan AÇIK, düğmeyle kapatılırsa hatırlanır
+  uyanik: localStorage.getItem(UYANIK_ANAHTARI) !== '0', // arka planda dinleme: varsayılan AÇIK
+  siriKipi: localStorage.getItem(SIRI_ANAHTARI) !== '0', // Siri kipi: "Masa, ..." ile uyanır + 25 sn takip açık
 };
 let zamanlayici = null;
 let altyaziZamani = null;
@@ -278,7 +281,8 @@ let uyanikDenetim = null;
 
 function uyanikGuncelle() {
   clearTimeout(ekoZamani);
-  const acikOlmali = s.uyanik && sesGirisVar() && !document.hidden;
+  const arkaPlandaIzin = Boolean(window.__DM_MASAUSTU__);
+  const acikOlmali = s.uyanik && sesGirisVar() && (!document.hidden || arkaPlandaIzin);
   const calisabilir = acikOlmali && s.durum === 'bosta' && !disDuraklama;
 
   // Whisper durumu değiştiyse (ilk açılışta durum gelince) dinleyiciyi en iyi motora yükselt
@@ -305,7 +309,7 @@ function uyanikGuncelle() {
   if (calisabilir) {
     // Asistan yeni konuştuysa yankı geçsin diye kısa süre bekleyip dinlemeye devam et
     ekoZamani = setTimeout(() => {
-      if (s.durum === 'bosta' && s.uyanik && !document.hidden && !disDuraklama) uyanikDenetim?.devam();
+      if (s.durum === 'bosta' && s.uyanik && (!document.hidden || Boolean(window.__DM_MASAUSTU__)) && !disDuraklama) uyanikDenetim?.devam();
     }, EKO_BEKLE_MS);
   } else {
     uyanikDenetim.duraklat();
@@ -318,8 +322,8 @@ async function surekliSozGeldi(ham) {
   if (!metin) return;
   let baglam = { adaylar: [], mevcut: {} };
   try { baglam = await baglamAl(); } catch { /* ağ hatası */ }
-  const aktifSohbet = (Date.now() - sonEtkilesim) < SOHBET_PENCERE_MS;
-  const karar = ilgiliMi(metin, baglam, { aktifSohbet });
+  const aktifSohbet = (Date.now() - sonEtkilesim) < (s.siriKipi ? SIRI_TAKIP_MS : SOHBET_PENCERE_MS);
+  const karar = ilgiliMi(metin, baglam, { aktifSohbet, siriKipi: s.siriKipi });
   if (karar === 'mikrofon_kapat') {
     uyanikKapat();
     altyaziYaz('Dinleme kapatıldı');
@@ -336,17 +340,18 @@ async function surekliSozGeldi(ham) {
     if (s.altyazi === 'Dinleniyor…') altyaziYaz('');
     return;
   }
-  // Uygulamayla ilgili komut ya da aktif sohbet devamı: "Masa" demeden doğrudan yürüt!
+  // Siri uyandırması ("Masa, ...") ya da aktif takip devamı: anında ton çal ve yürüt
   uyanikDenetim?.duraklat();
   sonEtkilesim = Date.now();
   s.sohbet = true;
   const temiz = uyandirmaCoz(metin);
+  if (temiz !== null) calTonu('uyan');
   if (temiz === '') {
     await soyle('Dinliyorum.');
     komutDinle();
     return;
   }
-  gonder(temiz || metin, { sesli: true, takip: true });
+  gonder(temiz || metin, { sesli: true, takip: temiz === null });
 }
 
 function uyanikKapat() {
@@ -641,6 +646,11 @@ export const asistan = {
       localStorage.setItem(SES_HIZI_ANAHTARI, hiz);
     }
     sesOnbellegi.clear();
+    bildir();
+  },
+  siriKipiSec: (acik) => {
+    s.siriKipi = Boolean(acik);
+    localStorage.setItem(SIRI_ANAHTARI, s.siriKipi ? '1' : '0');
     bildir();
   },
   sohbetiTemizle,

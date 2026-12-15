@@ -321,6 +321,31 @@ async function pcmAkisKur(stream, onParca) {
   };
 }
 
+/** Siri tarzı hafif anlık geri bildirim tonu (WebAudio, 0 ms gecikme, ses dosyası gerektirmez). */
+export function calTonu(tur = 'uyan') {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const simdi = ctx.currentTime;
+    const notalar = tur === 'tamam' ? [[784, 0, 0.08]] : [[587.33, 0, 0.075], [880, 0.065, 0.095]];
+    for (const [frek, bas, sure] of notalar) {
+      const osc = ctx.createOscillator();
+      const kaz = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(frek, simdi + bas);
+      kaz.gain.setValueAtTime(0.001, simdi + bas);
+      kaz.gain.exponentialRampToValueAtTime(0.09, simdi + bas + 0.015);
+      kaz.gain.exponentialRampToValueAtTime(0.0001, simdi + bas + sure);
+      osc.connect(kaz);
+      kaz.connect(ctx.destination);
+      osc.start(simdi + bas);
+      osc.stop(simdi + bas + sure + 0.02);
+    }
+    setTimeout(() => ctx.close().catch(() => {}), 300);
+  } catch { /* ses çalınamasa da akış etkilenmez */ }
+}
+
 /**
  * Yüksek doğruluklu yerel Whisper dinleyici (550 ms ön-tamponlu 16 kHz WAV + VAD):
  * Konuşma başlamadan önceki yarım saniyeyi ön-tamponda tutar, böylece ilk hece asla kesilmez;
@@ -328,7 +353,7 @@ async function pcmAkisKur(stream, onParca) {
  */
 export function kaydetVeCoz({
   cozFn, seviye = () => {}, ara = () => {}, bitti, hata,
-  bekleMs = 20_000, sessizlikMs = 1100, azamiMs = 25_000,
+  bekleMs = 20_000, sessizlikMs = 750, azamiMs = 25_000,
 }) {
   let bittiMi = false;
   let iptalMi = false;
@@ -431,9 +456,9 @@ export function kaydetVeCoz({
 
 /** Dış ses koruması / mikrofon duyarlılığı ön ayarları (VAD eşik, SNR çarpanı ve en kısa süre). */
 export const DUYARLILIK_AYARLARI = {
-  yakin: { ad: 'Yakın (Sıkı)', tabanMin: 0.032, carpan: 2.9, tepeMin: 0.042, minSure: 260, sessizlikMs: 900 },
-  dengeli: { ad: 'Dengeli', tabanMin: 0.018, carpan: 2.25, tepeMin: 0.025, minSure: 220, sessizlikMs: 980 },
-  hassas: { ad: 'Hassas', tabanMin: 0.011, carpan: 1.80, tepeMin: 0.016, minSure: 180, sessizlikMs: 1100 },
+  yakin: { ad: 'Yakın (Sıkı)', tabanMin: 0.032, carpan: 2.9, tepeMin: 0.042, minSure: 220, sessizlikMs: 600 },
+  dengeli: { ad: 'Dengeli', tabanMin: 0.018, carpan: 2.25, tepeMin: 0.025, minSure: 190, sessizlikMs: 680 },
+  hassas: { ad: 'Hassas', tabanMin: 0.011, carpan: 1.80, tepeMin: 0.016, minSure: 160, sessizlikMs: 800 },
 };
 
 /**

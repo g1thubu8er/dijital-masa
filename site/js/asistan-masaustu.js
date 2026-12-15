@@ -1,6 +1,6 @@
 // Bağımsız Masaüstü Asistanı giriş noktası (web/asistan.html).
-// Ana Dijital Masa arayüzünü açmaya gerek kalmadan masaüstünde bağımsız pencere olarak çalışır;
-// hem Dijital Masa verilerini hem bilgisayardaki uygulamaları (Cisco Packet Tracer, dosyalar, güncellemeler…) yönetir.
+// Başka uygulamadayken bile arka planda "Masa, …" uyandırmasını dinlemeye devam eder (Siri kipi).
+window.__DM_MASAUSTU__ = true;
 
 import { asistan } from './asistan/cekirdek.js';
 import { markdownCiz } from './asistan/md.js';
@@ -172,7 +172,11 @@ function ciz() {
   const sesAcik = asistan.tanimaVar();
   orb.durum(s.durum === 'bosta' && s.uyanik ? (s.sohbet ? 'sohbet' : 'uyanik') : s.durum);
   durumNokta.classList.toggle('etkin', s.hazir && (s.uyanik || mesgul));
-  altyazi.textContent = s.altyazi || DURUM_YAZISI[s.durum] || (s.uyanik && sesAcik ? 'Dinlemeye hazır · doğrudan konuş' : 'Dokun ya da yaz');
+  altyazi.textContent = s.altyazi || DURUM_YAZISI[s.durum] || (
+    s.uyanik && sesAcik
+      ? (s.siriKipi ? 'Arka planda dinliyor · “Masa, …” de' : 'Sürekli dinliyor · doğrudan konuş')
+      : 'Dokun ya da yaz'
+  );
   durdurDugme.hidden = !mesgul;
   uyanDugme.hidden = mesgul || !sesAcik;
   uyanDugme.setAttribute('aria-pressed', String(s.uyanik));

@@ -34,6 +34,41 @@ export async function yurut(niyet, araclar) {
       return { ozet: 'Geri' };
     case 'iptal':
       return { ozet: 'Vazgeçildi' };
+    case 'saat_tarih': {
+      const simdi = new Date();
+      const saat = simdi.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+      const tarih = simdi.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      const yanit = niyet.soru.includes('saat') ? `Saat ${saat}.` : `Bugün ${tarih}.`;
+      await soyle(yanit);
+      return { ozet: yanit };
+    }
+    case 'sinavlar': {
+      const veri = await api.sinavPlani();
+      const liste = (veri.sinavlar || []).slice(0, 3);
+      if (!liste.length) {
+        await soyle('Yaklaşan kayıtlı bir sınav yok.');
+        return { ozet: 'Yaklaşan sınav yok' };
+      }
+      const parcalar = liste.map((s) => `${s.ad} ${s.kalan_gun === 0 ? 'bugün' : `${s.kalan_gun} gün sonra`}`);
+      const yanit = `${parcalar.join(', ')}.`;
+      await soyle(yanit);
+      return { ozet: `Sınavlar · ${parcalar.join(' · ')}` };
+    }
+    case 'uygulama_ac': {
+      const r = await api.asistanHizli({ islem: 'uygulama_ac', ad: niyet.ad });
+      await soyle(r.soz);
+      return { ozet: r.ozet };
+    }
+    case 'web_ara': {
+      const r = await api.asistanHizli({ islem: 'web_ara', motor: niyet.motor, sorgu: niyet.sorgu });
+      await soyle(r.soz);
+      return { ozet: r.ozet };
+    }
+    case 'guncelle_kontrol': {
+      const r = await api.asistanHizli({ islem: 'guncelle_kontrol' });
+      await soyle(r.soz);
+      return { ozet: r.ozet };
+    }
     case 'simdi':
       window.dispatchEvent(new Event('dm:simdi'));
       await soyle('Şimdi kipini açtım.');

@@ -204,9 +204,47 @@ export function coz(metin, baglam, simdi = new Date()) {
 
   if (/^(iptal|vazgec|bos ver|bosver|neyse)$/.test(n)) return { tur: 'iptal' };
   if (/^(geri|geri git|geri don|bir geri)$/.test(n)) return { tur: 'geri' };
+  if (/^(saat kac|su an saat kac|saat kac oldu|bugun gunlerden ne|bugun ne gunu|tarih ne|bugun tarih ne)$/.test(n)) {
+    return { tur: 'saat_tarih', soru: n };
+  }
+  if (/^(sinavlara kac gun kaldi|sinavlarim ne zaman|yaklasan sinavlar|sinav plani|sinav planim)$/.test(n)) {
+    return { tur: 'sinavlar' };
+  }
+  if (/^(guncellemeleri kontrol et|guncelleme var mi|sistem guncellemesi var mi)$/.test(n)) {
+    return { tur: 'guncelle_kontrol' };
+  }
   if (/\b(ana ekran|ana sayfa|baslangic)\w*/.test(n) && /\b(don|git|gec|ac|goster|gel)\w*/.test(n)) return { tur: 'ana' };
   if (/\btakvim/.test(n) && ACMA.test(n)) return { tur: 'takvim' };
   if (/^(simdi|simdi kipi|siradaki ne|sirada ne var|ne calisayim|ne calismaliyim|ne calisalim)$/.test(n)) return { tur: 'simdi' };
+
+  // ---- hızlı tek adımlı masaüstü uygulama açma (<150 ms, sıfır LLM): "Cisco Packet Tracer'ı aç", "Firefox'u aç", "Obsidian'ı aç"
+  const cokAdimli = /\b(ve|sonra|kapat|indir|ozet|ekle|yaz|sil|kur|tikla|islem)\w*\b/.test(n);
+  if (!cokAdimli && /\b(ac|baslat|calistir)\w*\b/.test(n)) {
+    const uygHarita = [
+      ['Cisco Packet Tracer', /\b(cisco\s+)?packet\s*tracer\w*\b/],
+      ['MATLAB', /\bmatlab\w*\b/],
+      ['Simulink', /\bsimulink\w*\b/],
+      ['Obsidian', /\bobsidian\w*\b/],
+      ['Firefox', /\bfirefox\w*\b/],
+      ['Arduino IDE', /\barduino\w*\b/],
+      ['STM32CubeIDE', /\bstm32\w*\b/],
+      ['Steam', /\bsteam\w*\b/],
+      ['PulseView', /\bpulseview\w*\b/],
+      ['Calculator', /\bhesap\s+makine\w*\b/],
+      ['Files', /\bdosya\s+yonetici\w*\b/],
+    ];
+    const eslesenUyg = uygHarita.find(([, re]) => re.test(n));
+    if (eslesenUyg) return { tur: 'uygulama_ac', ad: eslesenUyg[0] };
+  }
+
+  // ---- hızlı tek adımlı web araması (<150 ms): "YouTube'da Bode diyagramı ara/aç", "Google'da MOSFET ara"
+  if (!cokAdimli && /\b(ara|arat|ac)\w*$/.test(n)) {
+    const webM = m.match(/^\s*(youtube|google|wikipedia|vikipedi)['’]?(?:da|de|ta|te|dan|den)?\s+(.{2,80}?)\s+(?:ara|arat|a[çc])\w*[.!?]?$/i);
+    if (webM) {
+      const mAd = sade(webM[1]).startsWith('viki') ? 'wikipedia' : sade(webM[1]);
+      return { tur: 'web_ara', motor: mAd, sorgu: webM[2].trim() };
+    }
+  }
 
   // ---- odak başlat: "odaklan", "25 dakika odak başlat", "Devre Teorisi 50 dk odak"
   if (/\bodak(lan|la)?\b/.test(n) && (n.split(' ').length <= 6 || /\b(baslat|ac|gir|kur)\w*\b/.test(n))) {
@@ -323,8 +361,8 @@ export function coz(metin, baglam, simdi = new Date()) {
   return { tur: 'ac', hedef: h.aday, bolum, gevsek: h.gevsek === true };
 }
 
-/** Uyandırma sözü: "Masa", "Hey masa, …" → kalan komut metni; yoksa null. */
-export const UYANDIRMA = /^\s*(?:hey|hay|ey|hei)?\s*(?:masa|mesa|maşa|maza|mısa|mas)\b[\s,.!?:;-]*(.*)$/i;
+/** Uyandırma sözü: "Masa", "Hey masa, …", "Dijital masa, …" → kalan komut metni; yoksa null. */
+export const UYANDIRMA = /^\s*(?:hey|hay|ey|hei|dijital)?\s*(?:masa|masam|massa|mesa|maşa|maza|mısa|mas)\b[\s,.!?:;-]*(.*)$/i;
 export const uyandirmaCoz = (metin) => {
   const e = String(metin || '').match(UYANDIRMA);
   return e ? e[1].trim() : null;
@@ -368,12 +406,14 @@ const TAKIP_ALAKA = new RegExp(
  *   'yoksay'         — yan konuşma/gürültü, tepki verme
  *   'islem'          — komut veya asistan isteği olarak yürüt
  */
-export function ilgiliMi(metin, baglam, { aktifSohbet = false } = {}) {
+export function ilgiliMi(metin, baglam, { aktifSohbet = false, siriKipi = false } = {}) {
   const n = sade(metin);
   if (!n || n.length < 2) return 'yoksay';
   if (MIKROFON_KAPAT.test(n)) return 'mikrofon_kapat';
   if (SOHBET_BITIR.test(n)) return aktifSohbet ? 'sohbet_bitir' : 'yoksay';
   if (uyandirmaCoz(metin) !== null) return 'islem';
+  // Siri kipinde (boştayken) yalnız "Masa…" uyandırmasıyla devreye girer; aktif takip penceresinde (25 sn) serbest devam eder.
+  if (siriKipi && !aktifSohbet) return 'yoksay';
   if (DOLGU.test(n)) return 'yoksay';
   if (coz(metin, baglam)) return 'islem';
   const adaylar = baglam?.adaylar || [];
