@@ -170,15 +170,18 @@ function boyutla() {
 function ciz() {
   const mesgul = s.durum !== 'bosta';
   const sesAcik = asistan.tanimaVar();
-  orb.durum(s.durum === 'bosta' && s.uyanik ? (s.sohbet ? 'sohbet' : 'uyanik') : s.durum);
-  durumNokta.classList.toggle('etkin', s.hazir && (s.uyanik || mesgul));
+  const dinlemeAcik = s.arkaDinleme || s.uyanik;
+  orb.durum(s.durum === 'bosta' && dinlemeAcik ? (s.sohbet ? 'sohbet' : 'uyanik') : s.durum);
+  durumNokta.classList.toggle('etkin', s.hazir && (dinlemeAcik || mesgul));
   altyazi.textContent = s.altyazi || DURUM_YAZISI[s.durum] || (
-    s.uyanik && sesAcik
-      ? (s.siriKipi ? 'Arka planda dinliyor · “Masa, …” de' : 'Sürekli dinliyor · doğrudan konuş')
-      : 'Dokun ya da yaz'
+    s.arkaDinleme
+      ? 'Sistem servisi arka planda dinliyor · “Masa, …” de'
+      : s.uyanik && sesAcik
+        ? (s.siriKipi ? 'Arka planda dinliyor · “Masa, …” de' : 'Sürekli dinliyor · doğrudan konuş')
+        : 'Dokun ya da yaz'
   );
   durdurDugme.hidden = !mesgul;
-  uyanDugme.hidden = mesgul || !sesAcik;
+  uyanDugme.hidden = mesgul || !sesAcik || s.arkaDinleme;
   uyanDugme.setAttribute('aria-pressed', String(s.uyanik));
   uyanDugme.classList.toggle('as-yan-acik', s.uyanik);
   uyanDugme.title = s.uyanik ? 'Sürekli dinleme açık (kapatmak için dokun)' : 'Sürekli dinleme kapalı (açmak için dokun)';

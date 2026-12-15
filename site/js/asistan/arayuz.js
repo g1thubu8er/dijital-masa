@@ -131,14 +131,17 @@ export function asistanArayuzu({ kucuk = false } = {}) {
 
   let acikGoruldu = false;
   function ciz() {
-    orb.durum(s.durum === 'bosta' && s.uyanik ? (s.sohbet ? 'sohbet' : 'uyanik') : s.durum);
+    const dinlemeAcik = s.arkaDinleme || s.uyanik;
+    orb.durum(s.durum === 'bosta' && dinlemeAcik ? (s.sohbet ? 'sohbet' : 'uyanik') : s.durum);
     const mesgul = s.durum !== 'bosta';
     const sesAcik = asistan.tanimaVar();
-    altyazi.textContent = s.altyazi || DURUM_YAZISI[s.durum] || (sesAcik ? 'Doğrudan konuş' : 'Dokun ve yaz');
-    sahne.dataset.durum = s.durum === 'bosta' && s.uyanik ? 'sohbet' : s.durum;
+    altyazi.textContent = s.altyazi || DURUM_YAZISI[s.durum] || (
+      s.arkaDinleme ? 'Sistem servisi arka planda dinliyor' : (sesAcik ? 'Doğrudan konuş' : 'Dokun ve yaz')
+    );
+    sahne.dataset.durum = s.durum === 'bosta' && dinlemeAcik ? 'sohbet' : s.durum;
     durdurDugme.hidden = !mesgul;
     durdurDugme.title = 'Durdur';
-    uyanDugme.hidden = mesgul || !sesAcik;
+    uyanDugme.hidden = mesgul || !sesAcik || s.arkaDinleme;
     uyanDugme.setAttribute('aria-pressed', String(s.uyanik));
     uyanDugme.title = s.uyanik ? 'Sürekli akıllı dinleme: açık (Masa demeden konuş; kapatmak için dokun)' : 'Sürekli akıllı dinleme: kapalı (açmak için dokun)';
     uyanDugme.setAttribute('aria-label', uyanDugme.title);

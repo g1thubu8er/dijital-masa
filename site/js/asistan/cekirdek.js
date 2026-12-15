@@ -63,6 +63,7 @@ const s = {
   sesProfili: { etkin: false, esik: 'dengeli', esik_degeri: 0.52, ornek_sayisi: 0, hazir: false },
   uyanik: localStorage.getItem(UYANIK_ANAHTARI) !== '0', // arka planda dinleme: varsayılan AÇIK
   siriKipi: localStorage.getItem(SIRI_ANAHTARI) !== '0', // Siri kipi: "Masa, ..." ile uyanır + 25 sn takip açık
+  arkaDinleme: false, // sistem geneli arka plan Siri servisi çalışıyorsa tarayıcı çift mikrofon açmaz
 };
 let zamanlayici = null;
 let altyaziZamani = null;
@@ -282,7 +283,7 @@ let uyanikDenetim = null;
 function uyanikGuncelle() {
   clearTimeout(ekoZamani);
   const arkaPlandaIzin = Boolean(window.__DM_MASAUSTU__);
-  const acikOlmali = s.uyanik && sesGirisVar() && (!document.hidden || arkaPlandaIzin);
+  const acikOlmali = s.uyanik && !s.arkaDinleme && sesGirisVar() && (!document.hidden || arkaPlandaIzin);
   const calisabilir = acikOlmali && s.durum === 'bosta' && !disDuraklama;
 
   // Whisper durumu değiştiyse (ilk açılışta durum gelince) dinleyiciyi en iyi motora yükselt
@@ -309,7 +310,7 @@ function uyanikGuncelle() {
   if (calisabilir) {
     // Asistan yeni konuştuysa yankı geçsin diye kısa süre bekleyip dinlemeye devam et
     ekoZamani = setTimeout(() => {
-      if (s.durum === 'bosta' && s.uyanik && (!document.hidden || Boolean(window.__DM_MASAUSTU__)) && !disDuraklama) uyanikDenetim?.devam();
+      if (s.durum === 'bosta' && s.uyanik && !s.arkaDinleme && (!document.hidden || Boolean(window.__DM_MASAUSTU__)) && !disDuraklama) uyanikDenetim?.devam();
     }, EKO_BEKLE_MS);
   } else {
     uyanikDenetim.duraklat();
@@ -595,6 +596,7 @@ async function durumuYenile() {
     s.kalan = d.kalan;
     s.sesVar = Boolean(d.ses);
     s.dinleVar = Boolean(d.dinle);
+    s.arkaDinleme = Boolean(d.arka_dinleme);
     if (d.ses_profili) s.sesProfili = d.ses_profili;
     if (s.uyanik) hazirCumleleriYukle();
     uyanikGuncelle();
