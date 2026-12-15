@@ -344,7 +344,7 @@ const UYGULAMA_ALAKA = new RegExp(
   + 'dosya\\w*|kart\\w*|klasor\\w*|grup\\w*|cekmece\\w*|tekrar\\w*|cop\\w*|silinen\\w*|soru kart\\w*|'
   + 'formul\\w*|sablon\\w*|yer imi|ders\\w*|proje\\w*|calis\\w*|sinav plan\\w*|siradaki|'
   + 'tarayici\\w*|google\\w*|youtube\\w*|wikipedia\\w*|vikipedi\\w*|github\\w*|internet\\w*|web\\w*|site\\w*|link\\w*|ekran goruntusu|indir\\w*|'
-  + 'packet|tracer|cisco|matlab|simulink|arduino|obsidian|stm32|uygulama\\w*|bilgisayar\\w*|masaustu\\w*|indirilenler|resim\\w*|resm\\w*|belgeler|guncelle\\w*|sistem\\w*|pencere\\w*|topoloji|router|switch|vlan|dhcp|'
+  + 'packet|tracer|cisco|matlab|simulink|arduino|obsidian|stm32|steam|firefox|libreoffice|gimp|hesap makinesi|uygulama\\w*|bilgisayar\\w*|masaustu\\w*|indirilenler|resim\\w*|resm\\w*|belgeler|guncelle\\w*|sistem\\w*|pencere\\w*|pano\\w*|ekran\\w*|topoloji|router|switch|vlan|dhcp|'
   + 'laplace|fourier|bode|nyquist|integral|turev|matris|vektor|maxwell|devre|empedans|gerilim|guc sistem\\w*|'
   + 'kac gun|ne kaldi|ne calis\\w*'
   + ')\\b',
