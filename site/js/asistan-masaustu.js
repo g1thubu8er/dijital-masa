@@ -39,7 +39,7 @@ const secici = el('select', { class: 'girdi as-model', 'aria-label': 'Model' },
 secici.value = s.model;
 secici.addEventListener('change', () => asistan.modelSec(secici.value));
 
-const sesAyariDugme = ikonDugme('mikrofon', 'Ses ayarları ve ses profili', () => sesAyariAc());
+const sesAyariDugme = ikonDugme('ayar', 'Asistan genel ayarları', () => sesAyariAc());
 const gunlukDugme = ikonDugme('liste', 'Yapılan değişiklikler', () => gunlugiAc());
 const yeniSohbetDugme = ikonDugme('sil', 'Sohbeti temizle', () => { asistan.sohbetiTemizle(); bildir('Yeni sohbet'); });
 const temaDugme = ikonDugme('tema', 'Tema değiştir', async () => { await temaDegistir(temaDugme); });

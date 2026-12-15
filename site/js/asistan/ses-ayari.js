@@ -35,10 +35,34 @@ export async function sesAyariAc() {
   asistan.dinlemeDuraklat(true);
 
   let profil = { ...asistan.durum.sesProfili };
+  let genelAyar = {
+    model: asistan.durum.model,
+    ses: asistan.durum.sesSesi,
+    hiz: asistan.durum.sesHizi,
+    duyarlilik: asistan.durum.duyarlilik,
+    dogrudan_komut: true,
+    takip_sn: 120,
+    yanki_iptali: true,
+    muzik_kis: true,
+  };
   try {
-    profil = await api.asistanSesProfili();
-    asistan.sesProfiliGuncelle(profil);
+    const [p, g] = await Promise.all([
+      api.asistanSesProfili().catch(() => null),
+      api.asistanAyarlar().catch(() => null),
+    ]);
+    if (p) { profil = p; asistan.sesProfiliGuncelle(profil); }
+    if (g) { genelAyar = { ...genelAyar, ...g }; }
   } catch { /* mevcut durumla aç */ }
+
+  async function genelKaydet(parca, mesaj = '') {
+    genelAyar = { ...genelAyar, ...parca };
+    try {
+      genelAyar = await api.asistanAyarlarKaydet(parca);
+      if (mesaj) bildir(mesaj);
+    } catch (h) {
+      hataBildir(h);
+    }
+  }
 
   let aktifKayit = null;
   let izlemeAkis = null;
@@ -58,6 +82,7 @@ export async function sesAyariAc() {
       r.addEventListener('change', () => {
         if (!r.checked) return;
         asistan.duyarlilikSec(anahtar);
+        genelKaydet({ duyarlilik: anahtar });
         esikGuncelle();
       });
       return [r, el('label', { for: id, text: a.ad })];
@@ -226,40 +251,103 @@ export async function sesAyariAc() {
     } catch (h) { hataBildir(h); }
   }
 
-  // --------------------------------------------------- 3. Dinleme kipi, asistan sesi ve hızı
-  const kipSecici = el('div', { class: 'secici', role: 'radiogroup', 'aria-label': 'Dinleme kipi' },
-    [['siri', 'Siri (“Masa” ile uyan)'], ['serbest', 'Serbest (sürekli)']].flatMap(([deger, ad]) => {
-      const id = `dinleme-kip-${deger}`;
-      const r = el('input', { type: 'radio', name: 'dinleme-kip', id, value: deger, checked: (asistan.durum.siriKipi ? 'siri' : 'serbest') === deger });
-      r.addEventListener('change', () => { if (r.checked) asistan.siriKipiSec(deger === 'siri'); });
+  // --------------------------------------------------- 3. Arka plan, müzik/yankı iptali, ses ve hız
+  const servisDurum = el('p', {
+    class: 'mono soluk ses-durum-yazi',
+    text: asistan.durum.arkaDinleme
+      ? 'Arka plan sistem servisi aktif · Uygulama kapalıyken de dinler'
+      : 'Tarayıcı dinleme kipi · Sistem servisi çalışmıyor',
+  });
+
+  const anahtarKutu = (id, etiket, baslangic, degisti) => {
+    const cb = el('input', { type: 'checkbox', id, checked: Boolean(baslangic) });
+    cb.addEventListener('change', () => degisti(cb.checked));
+    return el('label', { class: 'ses-kilit-satir', for: id }, cb, el('span', { text: etiket }));
+  };
+
+  const aecSatir = anahtarKutu(
+    'as-aec-etkin',
+    'Hoparlör / müzik yankı iptali (WebRTC AEC — müzik açıkken seni duyar)',
+    genelAyar.yanki_iptali,
+    (v) => genelKaydet({ yanki_iptali: v }, v ? 'Müzik/yankı iptali açıldı' : 'Müzik/yankı iptali kapatıldı'),
+  );
+  const muzikKisSatir = anahtarKutu(
+    'as-muzik-kis',
+    'Asistan yanıt verirken hoparlördeki müziği otomatik kıs',
+    genelAyar.muzik_kis,
+    (v) => genelKaydet({ muzik_kis: v }, v ? 'Otomatik müzik kısma açıldı' : 'Otomatik müzik kısma kapatıldı'),
+  );
+  const dogrudanSatir = anahtarKutu(
+    'as-dogrudan-komut',
+    '“Masa” demeden doğrudan komut algıla',
+    genelAyar.dogrudan_komut,
+    (v) => {
+      asistan.siriKipiSec(!v);
+      genelKaydet({ dogrudan_komut: v }, v ? 'Doğrudan komut algılama açıldı' : 'Yalnız “Masa” ile uyandırma');
+    },
+  );
+
+  const takipSecici = el('div', { class: 'secici', role: 'radiogroup', 'aria-label': 'Sohbet takip süresi' },
+    [[30, '30 sn'], [120, '2 dk'], [300, '5 dk']].flatMap(([sn, ad]) => {
+      const id = `takip-sn-${sn}`;
+      const r = el('input', { type: 'radio', name: 'takip-sn', id, value: String(sn), checked: Number(genelAyar.takip_sn) === sn });
+      r.addEventListener('change', () => { if (r.checked) genelKaydet({ takip_sn: sn }, `Takip penceresi ${ad}`); });
       return [r, el('label', { for: id, text: ad })];
     }));
+
+  const modelSecici = el('div', { class: 'secici', role: 'radiogroup', 'aria-label': 'Asistan modeli' },
+    [['akilli', 'Akıllı (Sonnet)'], ['hizli', 'Hızlı (Haiku)']].flatMap(([deger, ad]) => {
+      const id = `genel-model-${deger}`;
+      const r = el('input', { type: 'radio', name: 'genel-model', id, value: deger, checked: (genelAyar.model === 'hizli' ? 'hizli' : 'akilli') === deger });
+      r.addEventListener('change', () => {
+        if (!r.checked) return;
+        asistan.modelSec(deger);
+        genelKaydet({ model: deger }, `Model: ${ad}`);
+      });
+      return [r, el('label', { for: id, text: ad })];
+    }));
+
   const sesSecici = el('div', { class: 'secici', role: 'radiogroup', 'aria-label': 'Asistan sesi' },
     SES_SECENEK.flatMap(([deger, ad]) => {
       const id = `tts-ses-${deger}`;
-      const r = el('input', { type: 'radio', name: 'tts-ses', id, value: deger, checked: asistan.durum.sesSesi === deger });
-      r.addEventListener('change', () => { if (r.checked) asistan.sesAyarla({ ses: deger }); });
+      const r = el('input', { type: 'radio', name: 'tts-ses', id, value: deger, checked: (genelAyar.ses || asistan.durum.sesSesi) === deger });
+      r.addEventListener('change', () => {
+        if (!r.checked) return;
+        asistan.sesAyarla({ ses: deger });
+        genelKaydet({ ses: deger });
+      });
       return [r, el('label', { for: id, text: ad })];
     }));
   const hizSecici = el('div', { class: 'secici', role: 'radiogroup', 'aria-label': 'Okuma hızı' },
     HIZ_SECENEK.flatMap(([deger, ad]) => {
       const id = `tts-hiz-${deger.replace('.', '_')}`;
-      const r = el('input', { type: 'radio', name: 'tts-hiz', id, value: deger, checked: asistan.durum.sesHizi === deger });
-      r.addEventListener('change', () => { if (r.checked) asistan.sesAyarla({ hiz: deger }); });
+      const r = el('input', { type: 'radio', name: 'tts-hiz', id, value: deger, checked: String(genelAyar.hiz || asistan.durum.sesHizi) === deger });
+      r.addEventListener('change', () => {
+        if (!r.checked) return;
+        asistan.sesAyarla({ hiz: deger });
+        genelKaydet({ hiz: deger });
+      });
       return [r, el('label', { for: id, text: ad })];
     }));
 
   const kapatDugme = el('button', { class: 'dugme', type: 'button', text: 'Kapat', on: { click: () => pencere.close() } });
   const pencere = pencereKur(
-    el('h2', { text: 'Ses ayarları ve Siri kipi' }),
+    el('h2', { text: 'Asistan Genel Ayarları' }),
     el('section', { class: 'ses-bolum' },
-      el('strong', { text: '1. Uyandırma ve mikrofon duyarlılığı' }),
-      kipSecici,
+      el('strong', { text: '1. Arka plan dinleme ve müzik/yankı iptali' }),
+      servisDurum,
+      aecSatir,
+      muzikKisSatir,
+      dogrudanSatir,
+      el('span', { class: 'mono soluk ses-not', text: 'Tekrar “Masa” demeden sohbete devam süresi:' }),
+      takipSecici),
+    el('section', { class: 'ses-bolum' },
+      el('strong', { text: '2. Mikrofon duyarlılığı' }),
       duyarlilikSecici,
       olcer,
       olcerNot),
     el('section', { class: 'ses-bolum' },
-      el('strong', { text: '2. Benim sesim (kişisel ses kilidi)' }),
+      el('strong', { text: '3. Benim sesim (kişisel ses kilidi)' }),
       profilDurumYazi,
       kilitEtiket,
       esikSecici,
@@ -267,7 +355,8 @@ export async function sesAyariAc() {
       sonucYazi,
       el('div', { class: 'ses-dugmeler' }, kaydetDugme, testDugme, sifirlaDugme)),
     el('section', { class: 'ses-bolum' },
-      el('strong', { text: '3. Asistan sesi ve hızı' }),
+      el('strong', { text: '4. Model, ses ve okuma hızı' }),
+      modelSecici,
       sesSecici,
       hizSecici),
     el('div', { class: 'pencere-eylemler' }, kapatDugme),

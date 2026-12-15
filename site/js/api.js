@@ -294,6 +294,8 @@ export const api = {
   asistanSesProfili: () => asistanOku('/api/asistan/ses-profili'),
   asistanSesProfiliAyar: (veri) => istek('PUT', '/api/asistan/ses-profili', veri, { kuyruksuz: true }),
   asistanSesProfiliSil: () => istek('DELETE', '/api/asistan/ses-profili', {}, { kuyruksuz: true }),
+  asistanAyarlar: () => asistanOku('/api/asistan/ayarlar'),
+  asistanAyarlarKaydet: (veri) => istek('PUT', '/api/asistan/ayarlar', veri, { kuyruksuz: true }),
   asistanSesProfiliOrnek: async (blob) => {
     let yanit = null;
     try {

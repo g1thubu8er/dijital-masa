@@ -35,8 +35,9 @@ export function asistanArayuzu({ kucuk = false } = {}) {
   const durdurDugme = ikonDugme('dur', 'Durdur', () => asistan.durdur(), { class: 'ikon-dugme as-yan as-durdur' });
   // "Masa" deyince uyan: sürekli dinleme (ses tanıma servisine akar); açık/kapalı durumu hatırlanır
   const uyanDugme = ikonDugme('mikrofon', 'Masa diyerek çağır: kapalı', () => asistan.uyanikDegistir(), { class: 'ikon-dugme as-yan as-uyan', 'aria-pressed': 'false' });
+  const anaAyarDugme = ikonDugme('ayar', 'Asistan genel ayarları (ses, yankı/müzik iptali, ses kilidi)', () => sesAyariAc(), { class: 'ikon-dugme as-yan' });
   const sahne = el('section', { class: kucuk ? 'as-sahne as-sahne-kucuk' : 'as-sahne', 'aria-label': 'Asistan' },
-    el('div', { class: 'as-satir' }, sohbetDugme, kureDugme, durdurDugme, uyanDugme), altyazi);
+    el('div', { class: 'as-satir' }, sohbetDugme, kureDugme, durdurDugme, uyanDugme, anaAyarDugme), altyazi);
 
   // ------------------------------------------------------------------ panel
   const secici = el('select', { class: 'girdi as-model', 'aria-label': 'Model' },
@@ -52,7 +53,7 @@ export function asistanArayuzu({ kucuk = false } = {}) {
   const gonderDugme = el('button', { class: 'dugme dugme-birincil as-gonder', type: 'submit', text: 'Gönder' });
   const form = el('form', { class: 'as-giris' }, alan, gonderDugme);
   const yeniSohbetDugme = ikonDugme('sil', 'Sohbeti temizle (yeni sohbet)', () => { asistan.sohbetiTemizle(); bildir('Yeni sohbet'); });
-  const sesAyariDugme = ikonDugme('mikrofon', 'Ses ayarları ve ses profili', () => sesAyariAc());
+  const sesAyariDugme = ikonDugme('ayar', 'Asistan genel ayarları', () => sesAyariAc());
   const gunlukDugme = ikonDugme('liste', 'Asistanın yaptığı değişiklikler', () => gunlugiAc());
   const kapatDugme = ikonDugme('kapat', 'Paneli kapat (Esc)', () => asistan.panelKapat());
   const panel = el('aside', { class: kucuk ? 'as-panel as-panel-yuzen' : 'as-panel', 'aria-label': 'Asistan sohbeti', hidden: true },
