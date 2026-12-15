@@ -1,6 +1,7 @@
 // Not panosu: kartlar halinde notlar, yazarken kendiliğinden kaydedilir.
 
 import { api } from '../api.js';
+import { asistan } from '../asistan/cekirdek.js';
 import { isaretGoster } from '../isaretci.js';
 import { kartlariCalis, kartlariCikar, kartVadesiGeldiMi } from '../kartlar.js';
 import { bildir, el, geciktir, hataBildir, ikon, kimlik, menuAc, tarihYaz } from '../ortak.js';
@@ -61,6 +62,7 @@ export default {
     function kartDugmeGuncelle() {
       const kartlar = kartlariCikar(k.notlar);
       kartDugme.hidden = kartlar.length === 0;
+      aiKartDugme.hidden = k.notlar.filter((n) => n.metin.trim()).length === 0;
       if (!kartlar.length) return;
       const vade = kartlar.filter((c) => kartVadesiGeldiMi((k.kartlar || {})[c.anahtar])).length;
       kartSayac.textContent = vade ? `${vade}/${kartlar.length}` : String(kartlar.length);
@@ -190,11 +192,20 @@ export default {
       class: 'dugme', type: 'button', hidden: true, title: 'Notlardaki "Soru :: Cevap" kartlarını çalış',
       on: { click: () => kartlariCalis(k) },
     }, ikon('kart'), 'Kartlar', kartSayac);
+    const aiKartDugme = el('button', {
+      class: 'dugme', type: 'button', hidden: true, title: 'Notlardan AI ile "Soru :: Cevap" çalışma kartları üret',
+      on: {
+        click: () => {
+          asistan.panelAc();
+          asistan.yaz(`"${k.ad}" klasöründeki notları oku ve sınav için en önemli bilgilerden 5-8 adet "Soru :: Cevap" biçiminde çalışma kartı üretip aynı klasöre yeni bir not olarak ekle.`);
+        },
+      },
+    }, ikon('kart'), 'AI kart üret');
     const sablonDugme = el('button', {
       class: 'ikon-dugme', type: 'button', 'aria-label': 'Şablondan not', 'aria-haspopup': 'menu', title: 'Şablondan not',
       on: { click: sablonMenusu },
     }, ikon('asagi'));
-    ctx.ustSag.append(durum, kartDugme,
+    ctx.ustSag.append(durum, kartDugme, aiKartDugme,
       el('button', { class: 'dugme dugme-birincil', type: 'button', on: { click: () => yeni() } }, ikon('arti'), 'Not'),
       sablonDugme);
     govde.append(bos, pano);

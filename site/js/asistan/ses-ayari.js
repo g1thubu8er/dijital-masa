@@ -18,6 +18,18 @@ const ESIK_SECENEK = [
   ['siki', 'Sıkı (%62)'],
 ];
 
+const SES_SECENEK = [
+  ['ahmet', 'Ahmet'],
+  ['emel', 'Emel'],
+];
+
+const HIZ_SECENEK = [
+  ['0.9', '0.9×'],
+  ['1.0', '1.0×'],
+  ['1.15', '1.15×'],
+  ['1.25', '1.25×'],
+];
+
 export async function sesAyariAc() {
   if (document.querySelector('dialog.ses-ayari-pencere[open]')) return;
   asistan.dinlemeDuraklat(true);
@@ -214,9 +226,25 @@ export async function sesAyariAc() {
     } catch (h) { hataBildir(h); }
   }
 
+  // --------------------------------------------------- 3. Asistan sesi ve okuma hızı
+  const sesSecici = el('div', { class: 'secici', role: 'radiogroup', 'aria-label': 'Asistan sesi' },
+    SES_SECENEK.flatMap(([deger, ad]) => {
+      const id = `tts-ses-${deger}`;
+      const r = el('input', { type: 'radio', name: 'tts-ses', id, value: deger, checked: asistan.durum.sesSesi === deger });
+      r.addEventListener('change', () => { if (r.checked) asistan.sesAyarla({ ses: deger }); });
+      return [r, el('label', { for: id, text: ad })];
+    }));
+  const hizSecici = el('div', { class: 'secici', role: 'radiogroup', 'aria-label': 'Okuma hızı' },
+    HIZ_SECENEK.flatMap(([deger, ad]) => {
+      const id = `tts-hiz-${deger.replace('.', '_')}`;
+      const r = el('input', { type: 'radio', name: 'tts-hiz', id, value: deger, checked: asistan.durum.sesHizi === deger });
+      r.addEventListener('change', () => { if (r.checked) asistan.sesAyarla({ hiz: deger }); });
+      return [r, el('label', { for: id, text: ad })];
+    }));
+
   const kapatDugme = el('button', { class: 'dugme', type: 'button', text: 'Kapat', on: { click: () => pencere.close() } });
   const pencere = pencereKur(
-    el('h2', { text: 'Ses duyarlılığı ve dış ses koruması' }),
+    el('h2', { text: 'Ses ayarları ve dış ses koruması' }),
     el('section', { class: 'ses-bolum' },
       el('strong', { text: '1. Mikrofon duyarlılığı (dış ses eşiği)' }),
       duyarlilikSecici,
@@ -230,6 +258,10 @@ export async function sesAyariAc() {
       cumleKutu,
       sonucYazi,
       el('div', { class: 'ses-dugmeler' }, kaydetDugme, testDugme, sifirlaDugme)),
+    el('section', { class: 'ses-bolum' },
+      el('strong', { text: '3. Asistan sesi ve hızı' }),
+      sesSecici,
+      hizSecici),
     el('div', { class: 'pencere-eylemler' }, kapatDugme),
   );
   pencere.classList.add('ses-ayari-pencere');

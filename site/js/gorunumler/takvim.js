@@ -10,6 +10,7 @@ import { bildir, el, hataBildir, ikon, ikonDugme, menuAc } from '../ortak.js';
 import {
   AYLAR, GUNLER, GUNLER_KISA, ayIzgarasi, gunOku, haftaGunu, isoGun, saatSecici,
 } from '../tarihsecici.js';
+import { haftalikOzet } from '../takvim-istatistik.js';
 import { temaSinifi } from '../tema.js';
 import { uzakMi, yerelMi } from '../uzak.js';
 import { yineleEtiketi } from '../yinele.js';
@@ -24,9 +25,11 @@ export async function takvimGorunum(ctx) {
   gorunen = new Date(gorunen.getFullYear(), gorunen.getMonth(), 1);
   let secili = bugun;
   let veri = { gunler: {} };
+  let istatistikGunler = {};
   let klasorler = [];
 
   const ayYazi = el('span', { class: 'mono soluk' });
+  const haftaSerit = el('section', { class: 'takvim-hafta', 'aria-label': 'Son 7 gün özeti' });
   const ayOzet = el('p', { class: 'mono soluk takvim-ozet' });
   const izgara = el('div', { class: 'takvim-izgara', role: 'grid', 'aria-label': 'Ay' });
   const ayrinti = el('aside', { class: 'takvim-ayrinti', 'aria-live': 'polite' });
@@ -53,6 +56,7 @@ export async function takvimGorunum(ctx) {
         ikonDugme('sag', 'Sonraki ay', () => ayaGit(1)))),
     el('div', { class: 'takvim-govde' },
       el('div', { class: 'takvim-ay' },
+        haftaSerit,
         ayOzet,
         el('div', { class: 'takvim-gunadlari', 'aria-hidden': 'true' }, GUNLER_KISA.map((g) => el('span', { text: g }))),
         izgara),
@@ -61,11 +65,15 @@ export async function takvimGorunum(ctx) {
   // ------------------------------------------------------------- veri
   async function yukle() {
     const gunler = ayIzgarasi(gorunen.getFullYear(), gorunen.getMonth());
-    const [takvim, liste] = await Promise.all([
+    const dBugun = gunOku(bugun);
+    const bas30 = isoGun(new Date(dBugun.getFullYear(), dBugun.getMonth(), dBugun.getDate() - 30));
+    const [takvim, son30, liste] = await Promise.all([
       api.takvim(isoGun(gunler[0]), isoGun(gunler[41])),
+      api.takvim(bas30, bugun),
       api.klasorler(),
     ]);
     veri = takvim;
+    istatistikGunler = son30.gunler || {};
     klasorler = liste.klasorler;
   }
 
@@ -123,6 +131,33 @@ export async function takvimGorunum(ctx) {
     ayOzet.textContent = `${AYLAR[ay]} ${gorunen.getFullYear()}: ${parcalar.join(' · ')}`;
   }
 
+  function haftaCiz() {
+    const o = haftalikOzet(istatistikGunler, bugun, klasorler);
+    const metinler = [
+      `Son 7 gün: ${o.toplamDk} dk odak`,
+      `${o.toplamBiten} konu`,
+      o.seri ? `${o.seri} gün seri` : null,
+    ].filter(Boolean);
+    const cubuklar = el('div', { class: 'th-cubuklar', role: 'img', 'aria-label': metinler.join(', ') },
+      ...o.gunler7.map((g) => el('button', {
+        class: `th-gun${g.bugun ? ' bugun' : ''}${g.odakDk || g.biten ? ' dolu' : ''}`,
+        type: 'button',
+        title: `${g.iso}: ${g.odakDk} dk odak${g.biten ? `, ${g.biten} konu` : ''}`,
+        on: { click: () => sec(g.iso) },
+      },
+      el('span', { class: 'th-sutun' }, el('i', { style: { '--h': String(g.oran) } })),
+      el('span', { class: 'th-etiket mono', text: g.kisaGun }))));
+    const dersler = o.enCok.length
+      ? el('div', { class: 'th-dersler mono soluk' },
+        ...o.enCok.map((d) => el('span', { class: 'th-ders', text: `${d.ad} ${d.dk} dk` })))
+      : null;
+    haftaSerit.replaceChildren(
+      el('div', { class: 'th-sol' },
+        el('span', { class: 'th-ozet mono', text: metinler.join(' · ') }),
+        dersler),
+      cubuklar);
+  }
+
   function izgaraCiz(odaklan = false) {
     const gunler = ayIzgarasi(gorunen.getFullYear(), gorunen.getMonth());
     ayYazi.textContent = `${AYLAR[gorunen.getMonth()]} ${gorunen.getFullYear()}`;
@@ -135,6 +170,7 @@ export async function takvimGorunum(ctx) {
     }
     izgara.style.setProperty('--hafta', String(hafta));
     izgara.replaceChildren(...satirlar);
+    haftaCiz();
     ayOzetiYaz();
     if (odaklan) izgara.querySelector(`[data-gun="${secili}"]`)?.focus({ preventScroll: true });
   }

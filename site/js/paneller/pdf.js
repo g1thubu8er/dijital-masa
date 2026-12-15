@@ -1,6 +1,7 @@
 // PDF'ler: solda liste, sağda okuyucu. Bırak ya da Yükle ile eklenir.
 
 import { api } from '../api.js';
+import { asistan } from '../asistan/cekirdek.js';
 import { pdfOkuyucu } from '../pdfokuyucu.js';
 import { temaSinifi } from '../tema.js';
 import { bildir, boyutYaz, el, govde as adGovde, hataBildir, ikon, ikonDugme, kimlik, onayla, pencereKur, tarihYaz } from '../ortak.js';
@@ -118,6 +119,11 @@ export default {
       okuyucuBaslik.textContent = ad;
       okuyucuEylem.replaceChildren(
         ikonDugme('kalem', 'Bu sayfadan not al', () => sayfadanNotAl(ad)),
+        ikonDugme('kart', 'Bu sayfadan AI ile çalışma kartı üret', () => {
+          const sNo = acik?.sayfaAl?.() || 1;
+          asistan.panelAc();
+          asistan.yaz(`"${k.ad}" klasöründeki "${ad}" PDF dosyasının ${sNo}. sayfasını pdf_oku ile oku; en önemli kavramlardan 4-6 adet "Soru :: Cevap" biçiminde çalışma kartı üretip aynı klasöre tek bir not olarak ekle.`);
+        }),
         ikonDugme('disari', 'Varsayılan PDF uygulamasında aç', () => api.ogeAc(k.id, 'pdf', ad).catch(hataBildir)),
         ikonDugme('sil', 'PDF’i sil', () => sil(ad)));
       acik?.yik(); // önceki PDF'in son sayfasını kaydeder

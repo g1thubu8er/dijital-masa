@@ -580,3 +580,94 @@ dialog.pencere.bildirim-ayar {
     padding-inline: var(--b3);
   }
 }
+
+/* ---------------------------------------------- takvim: son 7 gün odak & seri şeridi */
+.takvim-hafta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--b4);
+  padding: var(--b2) var(--b3);
+  margin-bottom: var(--b2);
+  background: var(--yuzey);
+  border: 1px solid var(--cizgi);
+  border-radius: var(--r-md);
+}
+
+.th-sol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.th-ozet {
+  font-size: var(--t-xs);
+  color: var(--murekkep);
+}
+
+.th-dersler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--b2);
+  font-size: 11px;
+}
+
+.th-cubuklar {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  flex: none;
+}
+
+.th-gun {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 3px;
+  background: none;
+  border: 0;
+  color: var(--soluk);
+  cursor: pointer;
+}
+
+.th-gun.bugun .th-etiket {
+  color: var(--murekkep);
+  font-weight: 700;
+}
+
+.th-sutun {
+  display: flex;
+  align-items: flex-end;
+  width: 14px;
+  height: 26px;
+  background: color-mix(in srgb, var(--murekkep) 9%, transparent);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.th-sutun i {
+  display: block;
+  width: 100%;
+  height: calc(var(--h, 0) * 100%);
+  background: var(--murekkep);
+  border-radius: 2px;
+  transition: height var(--sure-orta) var(--egri-cikis);
+}
+
+.th-etiket {
+  font-size: 10px;
+  line-height: 1;
+}
+
+@media (max-width: 640px) {
+  .takvim-hafta {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--b2);
+  }
+  .th-cubuklar {
+    justify-content: space-between;
+  }
+}

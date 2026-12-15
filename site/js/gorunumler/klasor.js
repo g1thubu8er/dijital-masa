@@ -2,8 +2,9 @@
 // Tezgâhın herhangi bir yerine bırakılan dosyalar türüne göre doğru bölüme yüklenir.
 
 import { api } from '../api.js';
+import { klasorYazdir, markdownIndir } from '../disari.js';
 import { yerelMi } from '../uzak.js';
-import { el, hataBildir, ikon, ikonDugme, turAdi, bildir } from '../ortak.js';
+import { el, hataBildir, ikon, ikonDugme, menuAc, turAdi, bildir } from '../ortak.js';
 import { PANELLER, PANEL_SIRASI } from '../paneller/index.js';
 import { ilerleme, sinavYazisi } from '../tekrar.js';
 import { temaSinifi } from '../tema.js';
@@ -18,6 +19,10 @@ export async function klasorGorunum(klasorId, ctx) {
   const baslik = el('h1');
   const izgara = el('div', { class: 'tezgah' });
 
+  const disariDugme = ikonDugme('disari', 'Dışa aktar (Markdown / PDF yazdır)', () => menuAc(disariDugme, [
+    { ad: 'Markdown olarak indir (.md)', fn: () => { markdownIndir(klasor); bildir('Markdown indirildi'); } },
+    { ad: 'Yazdır / PDF kaydet', fn: () => klasorYazdir(klasor) },
+  ]));
   const kok = el('section', { class: `gorunum klasor ${temaSinifi()}`, 'aria-label': klasor.ad },
     el('header', { class: 'ust' },
       el('button', {
@@ -27,6 +32,7 @@ export async function klasorGorunum(klasorId, ctx) {
       el('div', { class: 'baslik-grup' }, baslik, turYazi),
       el('div', { class: 'ust-sag' }, sayac,
         ikonDugme('ara', 'Ara (Ctrl+K)', () => ctx.ara()),
+        disariDugme,
         yerelMi() && ikonDugme('depo', 'Klasörü dosya yöneticisinde aç', () => api.klasoruAc(klasorId).catch(hataBildir)))),
     izgara,
     yakalamaCubugu(klasorId, {

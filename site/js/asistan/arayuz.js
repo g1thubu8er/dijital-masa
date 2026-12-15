@@ -40,22 +40,25 @@ export function asistanArayuzu({ kucuk = false } = {}) {
 
   // ------------------------------------------------------------------ panel
   const secici = el('select', { class: 'girdi as-model', 'aria-label': 'Model' },
-    el('option', { value: 'guclu', text: 'Güçlü (Sonnet)' }), el('option', { value: 'hizli', text: 'Hızlı (Haiku)' }));
+    el('option', { value: 'akilli', text: 'Akıllı (Oto)' }),
+    el('option', { value: 'guclu', text: 'Güçlü (Sonnet)' }),
+    el('option', { value: 'hizli', text: 'Hızlı (Haiku)' }));
   secici.value = s.model;
   secici.addEventListener('change', () => asistan.modelSec(secici.value));
   const sayac = el('span', { class: 'mono soluk as-sayac' });
   const akis = el('div', { class: 'as-akis', role: 'log', 'aria-live': 'polite', 'aria-label': 'Konuşma' });
   const gunlukKutu = el('section', { class: 'as-gunluk', hidden: true, 'aria-label': 'Asistanın değişiklikleri' });
-  const alan = el('textarea', { class: 'girdi as-alan', rows: 1, maxlength: 4000, placeholder: 'Yaz ya da küreye dokunup konuş', 'aria-label': 'İstek' });
+  const alan = el('textarea', { class: 'girdi as-alan', rows: 1, maxlength: 4000, placeholder: 'Yaz ya da küreye dokunup konuş (Alt+M)', 'aria-label': 'İstek' });
   const gonderDugme = el('button', { class: 'dugme dugme-birincil as-gonder', type: 'submit', text: 'Gönder' });
   const form = el('form', { class: 'as-giris' }, alan, gonderDugme);
-  const sesAyariDugme = ikonDugme('mikrofon', 'Ses duyarlılığı ve ses profili', () => sesAyariAc());
+  const yeniSohbetDugme = ikonDugme('sil', 'Sohbeti temizle (yeni sohbet)', () => { asistan.sohbetiTemizle(); bildir('Yeni sohbet'); });
+  const sesAyariDugme = ikonDugme('mikrofon', 'Ses ayarları ve ses profili', () => sesAyariAc());
   const gunlukDugme = ikonDugme('liste', 'Asistanın yaptığı değişiklikler', () => gunlugiAc());
   const kapatDugme = ikonDugme('kapat', 'Paneli kapat (Esc)', () => asistan.panelKapat());
   const panel = el('aside', { class: kucuk ? 'as-panel as-panel-yuzen' : 'as-panel', 'aria-label': 'Asistan sohbeti', hidden: true },
     el('header', { class: 'as-panel-ust' },
       el('div', { class: 'as-panel-baslik' }, el('strong', { text: 'Asistan' }), sayac),
-      el('div', { class: 'as-panel-sag' }, secici, sesAyariDugme, gunlukDugme, kapatDugme)),
+      el('div', { class: 'as-panel-sag' }, secici, sesAyariDugme, gunlukDugme, yeniSohbetDugme, kapatDugme)),
     gunlukKutu, akis, form);
 
   const elemanlar = new WeakMap(); // mesaj -> {surum, el}: değişmeyen kart yeniden kurulmaz (tıklama kaybolmasın)
@@ -147,7 +150,9 @@ export function asistanArayuzu({ kucuk = false } = {}) {
     sohbetDugme.setAttribute('aria-expanded', String(s.panelAcik));
     sohbetDugme.classList.toggle('as-yan-acik', s.panelAcik);
     panel.hidden = !s.panelAcik;
-    sayac.textContent = s.kalan === null ? '' : `${s.kalan} iş kaldı`;
+    secici.value = s.model;
+    yeniSohbetDugme.disabled = Boolean(s.isId) || !s.mesajlar.length;
+    sayac.textContent = s.durum === 'dusunuyor' && s.altyazi ? s.altyazi : (s.kalan === null ? '' : `${s.kalan} iş kaldı`);
     alan.disabled = !s.hazir || s.durum === 'dusunuyor' || s.durum === 'dinliyor';
     gonderDugme.disabled = !s.hazir;
     gonderDugme.textContent = s.isId ? 'Durdur' : 'Gönder';

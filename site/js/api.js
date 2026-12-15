@@ -319,12 +319,14 @@ export const api = {
     if (!yanit.ok) throw new Error(veri.hata || `Ses test edilemedi (${yanit.status})`);
     return veri;
   },
-  /** Yanıtı Piper ile Türkçe okuyan WAV (Blob); hata fırlatırsa arayüz tarayıcı sesine döner. */
-  asistanSes: async (metin) => {
+  /** Yanıtı Edge/Piper ile Türkçe okuyan ses (Blob); hata fırlatırsa arayüz tarayıcı sesine döner. */
+  asistanSes: async (metin, { ses = 'ahmet', hiz = '1.0' } = {}) => {
     let yanit = null;
     try {
       yanit = await sinirliFetch(`${sunucuKoku()}/api/asistan/ses`, {
-        method: 'POST', headers: { ...BASLIK, ...yetkiBasliklari(), 'Content-Type': 'application/json' }, body: JSON.stringify({ metin }),
+        method: 'POST',
+        headers: { ...BASLIK, ...yetkiBasliklari(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ metin, ses, hiz }),
       });
     } catch { /* aşağıda: ulaşılamadı */ }
     if (!yanit || ulasilamaz(yanit)) throw ulasilamadiHatasi();

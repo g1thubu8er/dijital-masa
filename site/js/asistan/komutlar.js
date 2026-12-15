@@ -10,6 +10,11 @@ export const sadeUz = (m) => m.toLocaleLowerCase('tr-TR').replace(/[ışğüöç
 export const sade = (m) => sadeUz(m).replace(/\s+/g, ' ').trim();
 
 const SAYI = { 1: ['bir'], 2: ['iki'], 3: ['uc'], 4: ['dort'], 5: ['bes'] };
+const SAAT_SOZ = {
+  bir: 1, iki: 2, uc: 3, dort: 4, bes: 5, alti: 6, yedi: 7, sekiz: 8, dokuz: 9,
+  on: 10, onbir: 11, oniki: 12,
+};
+const HAFTA_GUN = { pazar: 0, pazartesi: 1, sali: 2, carsamba: 3, persembe: 4, cuma: 5, cumartesi: 6 };
 const BOLUMLER = [
   ['konular', /\bkonu/], ['notlar', /\bnot(lar)?|\bnoktalar/], ['hatirlatma', /hatirlat/], ['pdf', /\bpdf/],
   ['gorsel', /\b(gorsel|resim|fotograf)/], ['ses', /\bses\b|\bsesler|\bses kayit/], ['dosya', /\bdosya/],
@@ -88,10 +93,108 @@ const ACMA = /\b(ac|acar|acin|git|gir|girelim|goster|gecer|gec|goruntule|listele
 const NOT_FIILI = /\bnot\w*\s+(al|alir|alin|ekle|ekler|yaz|yazar|yazin|kaydet|kaydeder|olustur|tut)\w*/;
 
 /**
- * Metni niyete çevirir. baglam: {adaylar, mevcut: {klasor, grup}}. Dönüş:
- *   {tur: 'ana'|'geri'|'takvim'|'iptal'} | {tur: 'ac', hedef, bolum} | {tur: 'not', hedef, icerik} | {tur: 'foto', hedef} | null
+ * Doğal Türkçe hatırlatma zamanını ("yarın 9'a", "bugün akşam 8'de", "30 dakika sonra", "2 saat sonra", "cuma 14:30")
+ * yerel ISO zaman damgasına çevirir. Çözülemezse null döner (modele bırakılır).
  */
-export function coz(metin, baglam) {
+export function zamanCoz(metin, simdi = new Date()) {
+  const m = String(metin || '').trim();
+  const u = sadeUz(m);
+  const iki = (n) => String(n).padStart(2, '0');
+  const isoYaz = (d) => `${d.getFullYear()}-${iki(d.getMonth() + 1)}-${iki(d.getDate())}T${iki(d.getHours())}:${iki(d.getMinutes())}`;
+  const etiketYaz = (d) => {
+    const gunFark = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate())) / 86400000);
+    const saatStr = `${iki(d.getHours())}.${iki(d.getMinutes())}`;
+    if (gunFark === 0) return `Bugün ${saatStr}`;
+    if (gunFark === 1) return `Yarın ${saatStr}`;
+    return `${d.getDate()}.${iki(d.getMonth() + 1)} ${saatStr}`;
+  };
+
+  // 1) Göreli süre: "30 dakika sonra", "2 saat sonra", "yarım saat sonra", "bir saat sonra"
+  const goreli = u.match(/\b(yarim|\d{1,3}|bir|iki|uc|dort|bes)\s+(dk|dakika|saat)\s+sonra\b/);
+  if (goreli) {
+    const hamMiktar = goreli[1];
+    const birim = goreli[2];
+    const dk = hamMiktar === 'yarim'
+      ? 30
+      : (SAAT_SOZ[hamMiktar] || Number(hamMiktar)) * (birim === 'saat' ? 60 : 1);
+    if (dk >= 1 && dk <= 72 * 60) {
+      const hedef = new Date(simdi.getTime() + dk * 60_000);
+      const temiz = `${m.slice(0, goreli.index)} ${m.slice(goreli.index + goreli[0].length)}`.replace(/\s+/g, ' ').trim();
+      return { iso: isoYaz(hedef), etiket: etiketYaz(hedef), temiz };
+    }
+  }
+
+  // 2) Gün + saat: "yarın 9'a", "bugün akşam 8'de", "cuma 14:30", "saat 16:00"
+  let gunEklenti = null;
+  let gunAralik = null;
+  const gunEsles = u.match(/\b(bugun|yarin|obur gun|pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar)\w*\b/);
+  if (gunEsles) {
+    gunAralik = [gunEsles.index, gunEsles.index + gunEsles[0].length];
+    const g = gunEsles[1];
+    if (g === 'bugun') gunEklenti = 0;
+    else if (g === 'yarin') gunEklenti = 1;
+    else if (g === 'obur gun') gunEklenti = 2;
+    else {
+      const hedefGun = HAFTA_GUN[g];
+      const fark = (hedefGun - simdi.getDay() + 7) % 7;
+      gunEklenti = fark === 0 ? 7 : fark;
+    }
+  }
+
+  let saat = null;
+  let dakika = 0;
+  let saatAralik = null;
+  let donem = '';
+  const donemEsles = u.match(/\b(sabah|oglen|ogle|aksam|gece)\b/);
+  if (donemEsles) donem = donemEsles[1];
+
+  const saatIkili = u.match(/\b(?:saat\s+)?([01]?\d|2[0-3])\s+([0-5]\d)\b/);
+  const saatNoktali = m.match(/\b(?:saat\s+)?([01]?\d|2[0-3])[:.]([0-5]\d)(?:\s*['’]?(?:a|e|da|de|ta|te|ya|ye|i|u|ü))?\b/i);
+  const saatTek = u.match(/\b(?:saat|sabah|oglen|ogle|aksam|gece)\s+([01]?\d|2[0-3]|bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on|onbir|oniki)(?:\s+(bucuk))?\b/);
+  const saatEkli = m.match(/\b([01]?\d|2[0-3])['’](?:a|e|da|de|ta|te|ya|ye)\b/i);
+
+  if (saatNoktali) {
+    saat = Number(saatNoktali[1]);
+    dakika = Number(saatNoktali[2]);
+    saatAralik = [saatNoktali.index, saatNoktali.index + saatNoktali[0].length];
+  } else if (saatTek) {
+    saat = SAAT_SOZ[saatTek[1]] ?? Number(saatTek[1]);
+    dakika = saatTek[2] ? 30 : 0;
+    saatAralik = [saatTek.index, saatTek.index + saatTek[0].length];
+  } else if (saatEkli) {
+    saat = Number(saatEkli[1]);
+    saatAralik = [saatEkli.index, saatEkli.index + saatEkli[0].length];
+  } else if (saatIkili && gunEklenti !== null) {
+    saat = Number(saatIkili[1]);
+    dakika = Number(saatIkili[2]);
+    saatAralik = [saatIkili.index, saatIkili.index + saatIkili[0].length];
+  }
+
+  if (saat === null) return null;
+  if ((donem === 'aksam' || donem === 'gece') && saat >= 1 && saat <= 11) saat += 12;
+  if ((donem === 'oglen' || donem === 'ogle') && saat >= 1 && saat <= 5) saat += 12;
+
+  const hedef = new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate() + (gunEklenti ?? 0), saat, dakika, 0, 0);
+  if (gunEklenti === null && hedef <= simdi) hedef.setDate(hedef.getDate() + 1);
+  if (hedef <= simdi) return null; // geçmişe hatırlatma kurma
+
+  // Temiz metin: gün, saat, dönem ve "için" bağlacını düşür
+  const kes = [gunAralik, saatAralik, donemEsles ? [donemEsles.index, donemEsles.index + donemEsles[0].length] : null]
+    .filter(Boolean)
+    .sort((a, b) => b[0] - a[0]);
+  let temiz = m;
+  for (const [bas, bit] of kes) {
+    temiz = `${temiz.slice(0, bas)} ${temiz.slice(bit)}`;
+  }
+  temiz = temiz.replace(/(?:^|\s)(?:i[çc]in|saat|bu|[şs]u)(?=\s|$)/gi, ' ').replace(/\s+/g, ' ').trim();
+  return { iso: isoYaz(hedef), etiket: etiketYaz(hedef), temiz };
+}
+
+/**
+ * Metni niyete çevirir. baglam: {adaylar, mevcut: {klasor, grup}}. Dönüş:
+ *   {tur: 'ana'|'geri'|'takvim'|'iptal'} | {tur: 'ac', hedef, bolum} | {tur: 'not', hedef, icerik} | {tur: 'hatirlatma', ...} | {tur: 'foto', hedef} | null
+ */
+export function coz(metin, baglam, simdi = new Date()) {
   const m = String(metin || '').trim();
   const u = sadeUz(m);
   const n = sade(m);
@@ -122,6 +225,41 @@ export function coz(metin, baglam) {
   const araSon = webArama ? null : m.match(/^(.{2,60}?)\s+(?:ara|arat)\s*[.!?]?$/i);
   if (araSon && !/\b(kart|klasor|ders|proje|grup|not)\w*/i.test(araSon[1]) && araSon[1].trim().split(/\s+/).length <= 4) {
     return { tur: 'ara', sorgu: araSon[1].trim() };
+  }
+
+  // ---- hızlı hatırlatma: "Devre Teorisi'ne yarın 9'a lab raporu hatırlat", "30 dakika sonra mola hatırlat"
+  // Tekrarlı / silme / listeleme / belirsiz istekler modele bırakılır.
+  if (/\bhatirlat\w*/.test(n) && !/\b(sil|kaldir|degistir|guncelle|listele|goster|ac|ozet|her gun|hafta|yinelen|tekrar|bitti|tamamla)\w*/.test(n)) {
+    const z = zamanCoz(m, simdi);
+    if (z) {
+      const h = hedefBul(z.temiz, adaylar, 'klasor');
+      const secilen = h.durum === 'tamam' ? h.aday : (h.durum === 'yok' ? mevcutKlasor : null);
+      if (secilen) {
+        let icerik = z.temiz;
+        if (h.durum === 'tamam') {
+          const kSay = sade(secilen.ad).split(' ').filter((x) => x.length >= 3);
+          icerik = icerik.split(/\s+/).filter((w) => {
+            const ws = sade(w);
+            return !kSay.some((k) => ws === k || ws.startsWith(k) || esit(ws, k));
+          }).join(' ');
+        }
+        icerik = icerik
+          .split(/\s+/)
+          .filter((w) => {
+            const ws = sade(w);
+            if (!ws) return false;
+            if (/^(kart|klasor|ders|proje|hatirlat|hatirlatma|kur|ekle|olustur|koy|ayarla|icin)\w*$/.test(ws)) return false;
+            if (/^(a|e|na|ne|ya|ye|da|de|ta|te|ni|ni|i|u)$/.test(ws)) return false;
+            return true;
+          })
+          .join(' ')
+          .replace(/^[\s:,.;'"’‘-]+|[\s:,.;'"’‘-]+$/g, '')
+          .trim();
+        if (icerik.length >= 2) {
+          return { tur: 'hatirlatma', hedef: secilen, icerik, zaman: z.iso, etiket: z.etiket };
+        }
+      }
+    }
   }
 
   // ---- not ekleme: "<kart> kartına not al: …" / "not al <kart> kartına: …" / "<kart> kartına yaz: …"

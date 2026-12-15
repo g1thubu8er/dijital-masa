@@ -15,9 +15,11 @@ const KAYIT = 'tezgah:asistan';
 const MODEL_ANAHTARI = 'tezgah:asistan-model';
 const UYANIK_ANAHTARI = 'tezgah:asistan-uyanik';
 const DUYARLILIK_ANAHTARI = 'tezgah:asistan-duyarlilik';
+const SES_SESI_ANAHTARI = 'tezgah:asistan-ses-sesi';
+const SES_HIZI_ANAHTARI = 'tezgah:asistan-ses-hizi';
 // Sık söylenen kısa cümleler önceden üretilip bellekte tutulur: anında çalınır (sunucu sesi ~2 sn sürer)
 const HAZIR_CUMLELER = ['Dinliyorum.', 'Tamam.', 'Hazır. Çek de.', 'Hangi kart?', 'Ne yazayım?', 'Ana ekran.', 'Takvim.', 'Bulamadım.'];
-const YOKLAMA_MS = 700;
+const YOKLAMA_MS = 350;
 const EN_COK_HATA = 6; // üst üste yoklama hatası: bilgisayar kapanmış sayılır
 const SAKLANAN = 30;
 const ALTYAZI_MS = 9000;
@@ -41,7 +43,7 @@ const s = {
   hazir: true,
   kalan: null,
   panelAcik: false,
-  model: localStorage.getItem(MODEL_ANAHTARI) === 'hizli' ? 'hizli' : 'guclu',
+  model: ['akilli', 'guclu', 'hizli'].includes(localStorage.getItem(MODEL_ANAHTARI)) ? localStorage.getItem(MODEL_ANAHTARI) : 'akilli',
   isId: null,
   sonra: 0,
   sesli: false,
@@ -54,6 +56,8 @@ const s = {
   sesVar: false,
   dinleVar: false, // sunucuda yerel faster-whisper hazır mı
   duyarlilik: ['yakin', 'dengeli', 'hassas'].includes(localStorage.getItem(DUYARLILIK_ANAHTARI)) ? localStorage.getItem(DUYARLILIK_ANAHTARI) : 'dengeli',
+  sesSesi: localStorage.getItem(SES_SESI_ANAHTARI) === 'emel' ? 'emel' : 'ahmet',
+  sesHizi: ['0.9', '1.0', '1.15', '1.25'].includes(localStorage.getItem(SES_HIZI_ANAHTARI)) ? localStorage.getItem(SES_HIZI_ANAHTARI) : '1.0',
   sesProfili: { etkin: false, esik: 'dengeli', esik_degeri: 0.52, ornek_sayisi: 0, hazir: false },
   uyanik: localStorage.getItem(UYANIK_ANAHTARI) !== '0', // sürekli akıllı dinleme: varsayılan AÇIK, düğmeyle kapatılırsa hatırlanır
 };
@@ -131,9 +135,10 @@ let bekleyenSoz = null;
 
 /** Sunucu sesi (kısa sabit cümleler bellekten). */
 async function sesAl(metin) {
-  if (sesOnbellegi.has(metin)) return sesOnbellegi.get(metin);
-  const blob = await api.asistanSes(metin);
-  if (HAZIR_CUMLELER.includes(metin)) sesOnbellegi.set(metin, blob);
+  const anahtar = `${s.sesSesi}|${s.sesHizi}|${metin}`;
+  if (sesOnbellegi.has(anahtar)) return sesOnbellegi.get(anahtar);
+  const blob = await api.asistanSes(metin, { ses: s.sesSesi, hiz: s.sesHizi });
+  if (HAZIR_CUMLELER.includes(metin)) sesOnbellegi.set(anahtar, blob);
   return blob;
 }
 
@@ -606,12 +611,39 @@ async function durumuYenile() {
 const panelAc = () => { s.panelAcik = true; bildir(); };
 const panelKapat = () => { s.panelAcik = false; bildir(); };
 
+function sohbetiTemizle() {
+  if (s.isId) return;
+  s.mesajlar.length = 0;
+  s.sohbet = false;
+  s.altyazi = '';
+  try { localStorage.removeItem(KAYIT); } catch { /* */ }
+  bildir();
+}
+
 export const asistan = {
   durum: s,
   abone: (f) => { aboneler.add(f); return () => aboneler.delete(f); },
   seviyeAbone: (f) => { seviyeAboneleri.add(f); return () => seviyeAboneleri.delete(f); },
   ayarla,
-  modelSec: (model) => { s.model = model === 'guclu' ? 'guclu' : 'hizli'; localStorage.setItem(MODEL_ANAHTARI, s.model); bildir(); },
+  modelSec: (model) => {
+    if (!['akilli', 'guclu', 'hizli'].includes(model)) return;
+    s.model = model;
+    localStorage.setItem(MODEL_ANAHTARI, s.model);
+    bildir();
+  },
+  sesAyarla: ({ ses, hiz } = {}) => {
+    if (ses === 'ahmet' || ses === 'emel') {
+      s.sesSesi = ses;
+      localStorage.setItem(SES_SESI_ANAHTARI, ses);
+    }
+    if (['0.9', '1.0', '1.15', '1.25'].includes(hiz)) {
+      s.sesHizi = hiz;
+      localStorage.setItem(SES_HIZI_ANAHTARI, hiz);
+    }
+    sesOnbellegi.clear();
+    bildir();
+  },
+  sohbetiTemizle,
   duyarlilikSec: (deger) => {
     if (!['yakin', 'dengeli', 'hassas'].includes(deger)) return;
     s.duyarlilik = deger;

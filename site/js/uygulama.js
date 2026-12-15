@@ -269,12 +269,18 @@ window.addEventListener('dm:odak', async (olay) => {
   }
 });
 
-// Ctrl+K (Mac: Cmd+K): genel arama. Yazı alanındayken de çalışır; tarayıcının kendi Ctrl+K'sını bastırır.
+// Ctrl+K (Mac: Cmd+K): genel arama. Alt+M: asistanı dinlet / sustur.
 document.addEventListener('keydown', (olay) => {
-  if (!(olay.ctrlKey || olay.metaKey) || olay.altKey || olay.shiftKey || olay.key.toLowerCase() !== 'k') return;
   if (eslesmeBekliyor()) return;
-  olay.preventDefault();
-  aramaAc(ctx);
+  if ((olay.ctrlKey || olay.metaKey) && !olay.altKey && !olay.shiftKey && olay.key.toLowerCase() === 'k') {
+    olay.preventDefault();
+    aramaAc(ctx);
+    return;
+  }
+  if (olay.altKey && !olay.ctrlKey && !olay.metaKey && !olay.shiftKey && olay.key.toLowerCase() === 'm') {
+    olay.preventDefault();
+    asistan.dinleDegistir();
+  }
 });
 
 document.addEventListener('keydown', (olay) => {
@@ -318,6 +324,15 @@ if (uzakMi()) {
   await kuyrukHazirla();
   esitlemeDurumunuKur();
   if (!eslesmeBekliyor()) esitlemeyiBaslat();
+} else if (typeof EventSource !== 'undefined') {
+  // Bilgisayarda: telefondan, başka sekmeden veya asistandan gelen değişiklikleri anında yakala
+  let sseZaman = null;
+  const olayAkisi = new EventSource('/api/olaylar');
+  olayAkisi.addEventListener('degisti', () => {
+    clearTimeout(sseZaman);
+    sseZaman = setTimeout(() => { yerindeYenile(); }, 180);
+  });
+  window.addEventListener('beforeunload', () => olayAkisi.close());
 }
 
 if (eslesmeBekliyor()) baglanGoster(sahne);

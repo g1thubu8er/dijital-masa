@@ -58,6 +58,8 @@ export async function yurut(niyet, araclar) {
     }
     case 'not':
       return notYaz(niyet, araclar);
+    case 'hatirlatma':
+      return hatirlatmaKur(niyet, araclar);
     case 'foto':
       return fotoCek(niyet, araclar);
     default:
@@ -109,6 +111,26 @@ async function notYaz(niyet, araclar) {
   });
   await araclar.soyle(`Notu ${hedef.ad} kartına kaydettim.`);
   return { ozet: `Not eklendi · ${hedef.ad}` };
+}
+
+async function hatirlatmaKur(niyet, araclar) {
+  const { hedef, icerik, zaman, etiket } = niyet;
+  const metin = icerik.charAt(0).toLocaleUpperCase('tr-TR') + icerik.slice(1);
+  const eklenen = await api.hatirlatmaEkle(hedef.id, metin, zaman);
+  araclar.yenile();
+  bildir(`Hatırlatma kuruldu · ${etiket}`, {
+    eylem: eklenen?.id ? {
+      ad: 'Geri al',
+      fn: async () => {
+        const g = await api.detay(hedef.id);
+        await api.hatirlatmalar(hedef.id, (g.hatirlatmalar || []).filter((h) => h.id !== eklenen.id));
+        araclar.yenile();
+      },
+    } : undefined,
+    sure: 8000,
+  });
+  await araclar.soyle(`${etiket} için ${hedef.ad} kartına hatırlatma kurdum.`);
+  return { ozet: `Hatırlatma · ${etiket} · ${hedef.ad}` };
 }
 
 async function fotoCek(niyet, araclar) {
