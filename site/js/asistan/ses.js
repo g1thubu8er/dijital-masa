@@ -2,10 +2,11 @@
 // gönderir (internet gerekir); okuma cihazda yapılır. Tarayıcıda yoksa asistan yazıyla çalışır.
 
 import { uyandirmaCoz } from './komutlar.js';
+import { HEDEF_HZ, onTamponEkle, rmsHesapla, wavOlustur, yenidenOrnekle } from './ses-pcm.js';
 
 const Tanima = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const tanimaVar = Boolean(Tanima);
-export const kayitVar = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+export const kayitVar = Boolean(navigator.mediaDevices?.getUserMedia && (window.AudioContext || window.webkitAudioContext || window.MediaRecorder));
 export const okumaVar = 'speechSynthesis' in window;
 
 const HATALAR = {
@@ -237,29 +238,104 @@ export function uyanikDinle({ uyan, tetik = () => {}, hata = () => {} }) {
   };
 }
 
-function kayitTuru() {
-  for (const t of ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/mp4']) {
-    if (window.MediaRecorder?.isTypeSupported(t)) return t;
+const PCM_ISCI_KODU = `
+class DmPcmAlici extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this._biriken = [];
+    this._uzunluk = 0;
   }
-  return '';
+  process(girdiler) {
+    const kanal = girdiler[0] && girdiler[0][0];
+    if (kanal && kanal.length) {
+      this._biriken.push(new Float32Array(kanal));
+      this._uzunluk += kanal.length;
+      if (this._uzunluk >= 1920) {
+        const paket = new Float32Array(this._uzunluk);
+        let konum = 0;
+        for (const p of this._biriken) { paket.set(p, konum); konum += p.length; }
+        this.port.postMessage(paket, [paket.buffer]);
+        this._biriken = [];
+        this._uzunluk = 0;
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('dm-pcm-alici', DmPcmAlici);
+`;
+
+/**
+ * Mikrofon akışından kesintisiz 16 kHz tek kanal Float32 PCM parçaları üretir.
+ * Önce AudioWorklet (ana iş parçacığını yormaz), desteklenmezse sessiz ScriptProcessor yedeği kullanır.
+ */
+async function pcmAkisKur(stream, onParca) {
+  const sesCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (sesCtx.state === 'suspended') await sesCtx.resume().catch(() => {});
+  const kaynak = sesCtx.createMediaStreamSource(stream);
+  const kaynakHz = sesCtx.sampleRate || 48000;
+  const sessiz = sesCtx.createGain();
+  sessiz.gain.value = 0;
+  let dugum = null;
+  let kapali = false;
+
+  const ilet = (ham) => {
+    if (kapali || !ham?.length) return;
+    const p16 = yenidenOrnekle(ham, kaynakHz, HEDEF_HZ);
+    onParca(p16, rmsHesapla(p16));
+  };
+
+  if (sesCtx.audioWorklet && window.AudioWorkletNode) {
+    const url = URL.createObjectURL(new Blob([PCM_ISCI_KODU], { type: 'application/javascript' }));
+    try {
+      await sesCtx.audioWorklet.addModule(url);
+      dugum = new AudioWorkletNode(sesCtx, 'dm-pcm-alici', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 });
+      dugum.port.onmessage = (o) => ilet(o.data);
+      kaynak.connect(dugum);
+      dugum.connect(sessiz);
+      sessiz.connect(sesCtx.destination);
+    } catch {
+      dugum = null;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  if (!dugum) {
+    const islemci = sesCtx.createScriptProcessor(2048, 1, 1);
+    islemci.onaudioprocess = (o) => ilet(o.inputBuffer.getChannelData(0));
+    kaynak.connect(islemci);
+    islemci.connect(sessiz);
+    sessiz.connect(sesCtx.destination);
+    dugum = islemci;
+  }
+
+  return {
+    kapat() {
+      kapali = true;
+      try { dugum?.disconnect(); } catch { /* */ }
+      try { kaynak.disconnect(); } catch { /* */ }
+      try { sessiz.disconnect(); } catch { /* */ }
+      sesCtx.close().catch(() => {});
+    },
+  };
 }
 
 /**
- * Yüksek doğruluklu yerel Whisper dinleyici (VAD + MediaRecorder):
- * Konuşma başlayınca ses şiddetini küreye aktarır; konuşma bitip `sessizlikMs` sessizlik olunca
- * kaydı durdurur, `cozFn(blob)` (sunucudaki faster-whisper) ile metne çevirir.
- * `bekleMs` boyunca hiç konuşma başlamazsa sessizce hata('') ile kapanır.
+ * Yüksek doğruluklu yerel Whisper dinleyici (550 ms ön-tamponlu 16 kHz WAV + VAD):
+ * Konuşma başlamadan önceki yarım saniyeyi ön-tamponda tutar, böylece ilk hece asla kesilmez;
+ * konuşma bitince sıkıştırmasız 16 kHz tek kanal WAV üretip `cozFn(blob)` ile çözer.
  */
 export function kaydetVeCoz({
   cozFn, seviye = () => {}, ara = () => {}, bitti, hata,
-  bekleMs = 20_000, sessizlikMs = 1150, azamiMs = 25_000,
+  bekleMs = 20_000, sessizlikMs = 1100, azamiMs = 25_000,
 }) {
   let bittiMi = false;
   let iptalMi = false;
+  let durduruldu = false;
   let akis = null;
-  let kaydedici = null;
-  let sesCtx = null;
-  let kare = null;
+  let pcm = null;
+  const onTampon = [];
   let parcalar = [];
   let konustu = false;
   let baslangic = 0;
@@ -267,13 +343,13 @@ export function kaydetVeCoz({
   let sonSes = 0;
   let tabanToplam = 0;
   let tabanSayi = 0;
+  const ON_TAMPON_ORNEK = Math.round(HEDEF_HZ * 0.55);
 
   const temizle = () => {
-    cancelAnimationFrame(kare);
+    pcm?.kapat();
     akis?.getTracks().forEach((t) => t.stop());
-    sesCtx?.close().catch(() => {});
+    pcm = null;
     akis = null;
-    sesCtx = null;
     seviye(0);
   };
 
@@ -284,83 +360,69 @@ export function kaydetVeCoz({
     if (!iptalMi) fn();
   };
 
-  const kaydiDurdur = () => {
-    if (!kaydedici || kaydedici.state === 'inactive') return;
-    try { kaydedici.stop(); } catch { sonlandir(() => hata('')); }
+  const kaydiBitir = async () => {
+    if (durduruldu || bittiMi) return;
+    durduruldu = true;
+    const veri = parcalar.length ? parcalar : (konustu ? [...onTampon] : []);
+    parcalar = [];
+    temizle();
+    if (iptalMi) return;
+    if (!konustu || !veri.length) { sonlandir(() => hata('')); return; }
+    const blob = new Blob([wavOlustur(veri, HEDEF_HZ)], { type: 'audio/wav' });
+    ara('Çözülüyor…');
+    try {
+      const metin = await cozFn(blob);
+      sonlandir(() => (metin ? bitti(metin) : hata('')));
+    } catch (h) {
+      sonlandir(() => hata(h?.message || 'Ses çözülemedi.'));
+    }
   };
 
   navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-  }).then((stream) => {
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+  }).then(async (stream) => {
     if (iptalMi || bittiMi) { stream.getTracks().forEach((t) => t.stop()); return; }
     akis = stream;
-    const tur = kayitTuru();
-    kaydedici = new MediaRecorder(stream, tur ? { mimeType: tur } : undefined);
-    kaydedici.ondataavailable = (o) => { if (o.data.size) parcalar.push(o.data); };
-    kaydedici.onstop = async () => {
-      temizle();
-      if (iptalMi || bittiMi) return;
-      if (!konustu || !parcalar.length) { sonlandir(() => hata('')); return; }
-      const blob = new Blob(parcalar, { type: kaydedici.mimeType || 'audio/webm' });
-      ara('Çözülüyor…');
-      try {
-        const metin = await cozFn(blob);
-        sonlandir(() => (metin ? bitti(metin) : hata('')));
-      } catch (h) {
-        sonlandir(() => hata(h?.message || 'Ses çözülemedi.'));
-      }
-    };
-    kaydedici.start(250);
     baslangic = performance.now();
-    sesCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const analiz = sesCtx.createAnalyser();
-    analiz.fftSize = 1024;
-    sesCtx.createMediaStreamSource(stream).connect(analiz);
-    const veri = new Float32Array(analiz.fftSize);
-
-    const adim = () => {
-      if (bittiMi || iptalMi || !sesCtx) return;
-      analiz.getFloatTimeDomainData(veri);
-      let top = 0;
-      for (let i = 0; i < veri.length; i += 1) top += veri[i] * veri[i];
-      const rms = Math.sqrt(top / veri.length);
+    pcm = await pcmAkisKur(stream, (parca, rms) => {
+      if (durduruldu || bittiMi || iptalMi) return;
       const simdi = performance.now();
-      // İlk 250 ms ortam gürültü tabanını ölçer
       if (simdi - baslangic < 250) {
         tabanToplam += rms;
         tabanSayi += 1;
       }
       const taban = tabanSayi ? tabanToplam / tabanSayi : 0.01;
-      const esik = Math.max(0.022, taban * 2.4);
+      const esik = Math.max(0.018, taban * 2.2);
       seviye(Math.min(1, rms * 10));
-      if (rms > esik) {
-        if (!konustu) {
+      if (!konustu) {
+        onTamponEkle(onTampon, parca, ON_TAMPON_ORNEK);
+        if (rms > esik) {
           konustu = true;
           konusmaBasi = simdi;
+          sonSes = simdi;
+          parcalar = [...onTampon];
+          onTampon.length = 0;
           ara('Dinliyorum…');
+        } else if (simdi - baslangic >= bekleMs) {
+          kaydiBitir();
         }
-        sonSes = simdi;
-      }
-      if (!konustu && simdi - baslangic >= bekleMs) {
-        kaydiDurdur();
         return;
       }
-      if (konustu && (simdi - sonSes >= sessizlikMs || simdi - konusmaBasi >= azamiMs)) {
-        kaydiDurdur();
-        return;
+      parcalar.push(parca);
+      if (rms > esik) sonSes = simdi;
+      if (simdi - sonSes >= sessizlikMs || simdi - konusmaBasi >= azamiMs) {
+        kaydiBitir();
       }
-      kare = requestAnimationFrame(adim);
-    };
-    kare = requestAnimationFrame(adim);
+    });
   }).catch((h) => {
     sonlandir(() => hata(h?.name === 'NotAllowedError' ? HATALAR['not-allowed'] : 'Mikrofon açılamadı.'));
   });
 
   return {
-    durdur: () => { konustu = true; kaydiDurdur(); },
+    durdur: () => { konustu = true; kaydiBitir(); },
     iptal: () => {
       iptalMi = true;
-      if (kaydedici && kaydedici.state !== 'inactive') { try { kaydedici.stop(); } catch { /* */ } }
+      durduruldu = true;
       temizle();
       bittiMi = true;
     },
@@ -369,15 +431,15 @@ export function kaydetVeCoz({
 
 /** Dış ses koruması / mikrofon duyarlılığı ön ayarları (VAD eşik, SNR çarpanı ve en kısa süre). */
 export const DUYARLILIK_AYARLARI = {
-  yakin: { ad: 'Yakın (Sıkı)', tabanMin: 0.034, carpan: 3.1, tepeMin: 0.045, minSure: 300, sessizlikMs: 850 },
-  dengeli: { ad: 'Dengeli', tabanMin: 0.020, carpan: 2.35, tepeMin: 0.028, minSure: 250, sessizlikMs: 950 },
-  hassas: { ad: 'Hassas', tabanMin: 0.012, carpan: 1.85, tepeMin: 0.017, minSure: 200, sessizlikMs: 1100 },
+  yakin: { ad: 'Yakın (Sıkı)', tabanMin: 0.032, carpan: 2.9, tepeMin: 0.042, minSure: 260, sessizlikMs: 900 },
+  dengeli: { ad: 'Dengeli', tabanMin: 0.018, carpan: 2.25, tepeMin: 0.025, minSure: 220, sessizlikMs: 980 },
+  hassas: { ad: 'Hassas', tabanMin: 0.011, carpan: 1.80, tepeMin: 0.016, minSure: 180, sessizlikMs: 1100 },
 };
 
 /**
  * Kesintisiz akıllı dinleme ("Masa" demeden, mikrofon açık olduğu sürece sürekli dinler).
- * - Sunucuda yerel GPU Whisper varsa (`cozFn` + `kayitVar`): tek mikrofon akışıyla sürekli VAD;
- *   konuşma bitince (~0.95 sn sessizlik) segmenti Whisper'a yollar, boş/gürültü gelirse hiç durmadan dinlemeye devam eder.
+ * - Sunucuda yerel GPU Whisper varsa (`cozFn` + `kayitVar`): tek mikrofon akışı + 600 ms ön-tamponlu
+ *   16 kHz tek kanal PCM/WAV yakalama (ilk hece asla kesilmez, Opus bozulması olmaz).
  * - Whisper yoksa (`tanimaVar`): sürekli SpeechRecognition, her kesin cümleyi `soz(metin)` ile iletir.
  * Döner: { duraklat(), devam(), durdur() } — asistan konuşurken/düşünürken duraklatılır, sonra eko bekleyip devam eder.
  */
@@ -389,97 +451,73 @@ export function surekliDinle({
     let durakli = false;
     let cozuluyor = false;
     let akis = null;
-    let sesCtx = null;
-    let kaydedici = null;
+    let pcm = null;
+    let kaydediyor = false;
+    const onTampon = [];
     let parcalar = [];
-    let zamanlayici = null;
     let taban = 0.01;
     let baslangic = 0;
     let sonSes = 0;
     let konusmaMs = 0;
     let tepeRms = 0;
-    const ADIM_MS = 50;
-    const AZAMI_MS = 18_000;
+    const AZAMI_MS = 20_000;
+    const ON_TAMPON_ORNEK = Math.round(HEDEF_HZ * 0.60); // konuşmadan 600 ms öncesi her zaman kayda girer
     const ayar = () => DUYARLILIK_AYARLARI[duyarlilikAl()] || DUYARLILIK_AYARLARI.dengeli;
 
-    const parcayiBitir = (iptal = false) => {
-      const k = kaydedici;
-      kaydedici = null;
-      if (!k || k.state === 'inactive') return;
-      if (iptal) {
-        k.onstop = null;
-        try { k.stop(); } catch { /* */ }
-        parcalar = [];
-        return;
-      }
-      try { k.stop(); } catch { /* */ }
-    };
-
-    const baslatSegment = () => {
-      if (!akis || kaydedici || durakli || cozuluyor || !aktif) return;
-      const tur = kayitTuru();
+    const sifirla = () => {
+      kaydediyor = false;
       parcalar = [];
+      onTampon.length = 0;
       konusmaMs = 0;
       tepeRms = 0;
-      baslangic = performance.now();
-      sonSes = baslangic;
-      const k = new MediaRecorder(akis, tur ? { mimeType: tur } : undefined);
-      k.ondataavailable = (o) => { if (o.data.size) parcalar.push(o.data); };
-      k.onstop = async () => {
-        const veri = parcalar;
-        const sure = konusmaMs;
-        const tepe = tepeRms;
-        parcalar = [];
-        seviye(0);
-        if (!aktif || durakli || !veri.length) return;
-        // Kısa tıkırtı / öksürük / uzak dış sesleri Whisper'a bile göndermeden at
-        const a = ayar();
-        if (sure < a.minSure || tepe < Math.max(a.tepeMin, taban * (a.carpan + 0.35))) return;
-        cozuluyor = true;
-        durum('cozuluyor');
-        try {
-          const blob = new Blob(veri, { type: k.mimeType || 'audio/webm' });
-          const metin = await cozFn(blob);
-          if (aktif && !durakli && metin && metin.trim()) soz(metin.trim());
-        } catch {
-          // Geçici çözümleme hatası: dinlemeyi kapatma, sessizce devam et
-        } finally {
-          cozuluyor = false;
-          if (aktif && !durakli) durum('hazir');
-        }
-      };
-      kaydedici = k;
-      k.start(200);
+      seviye(0);
+    };
+
+    const parcayiCoz = async () => {
+      const veri = parcalar;
+      const sure = konusmaMs;
+      const tepe = tepeRms;
+      sifirla();
+      if (!aktif || durakli || !veri.length) return;
+      // Kısa tıkırtı / öksürük / uzak dış sesleri Whisper'a bile göndermeden at
+      const a = ayar();
+      if (sure < a.minSure || tepe < Math.max(a.tepeMin, taban * (a.carpan + 0.30))) return;
+      cozuluyor = true;
+      durum('cozuluyor');
+      try {
+        const blob = new Blob([wavOlustur(veri, HEDEF_HZ)], { type: 'audio/wav' });
+        const metin = await cozFn(blob);
+        if (aktif && !durakli && metin && metin.trim()) soz(metin.trim());
+      } catch {
+        // Geçici çözümleme hatası: dinlemeyi kapatma, sessizce devam et
+      } finally {
+        cozuluyor = false;
+        if (aktif && !durakli) durum('hazir');
+      }
     };
 
     navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    }).then((stream) => {
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+    }).then(async (stream) => {
       if (!aktif) { stream.getTracks().forEach((t) => t.stop()); return; }
       akis = stream;
-      sesCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const analiz = sesCtx.createAnalyser();
-      analiz.fftSize = 1024;
-      sesCtx.createMediaStreamSource(stream).connect(analiz);
-      const buf = new Float32Array(analiz.fftSize);
-      durum('hazir');
-
-      zamanlayici = setInterval(() => {
+      pcm = await pcmAkisKur(stream, (parca, rms) => {
         if (!aktif || durakli || cozuluyor) { seviye(0); return; }
-        analiz.getFloatTimeDomainData(buf);
-        let top = 0;
-        for (let i = 0; i < buf.length; i += 1) top += buf[i] * buf[i];
-        const rms = Math.sqrt(top / buf.length);
         const simdi = performance.now();
+        const sureMs = (parca.length / HEDEF_HZ) * 1000;
         const a = ayar();
         const esik = Math.max(a.tabanMin, taban * a.carpan);
 
-        if (!kaydedici) {
-          // Konuşma yokken gürültü tabanını yavaşça güncelle
-          if (rms < esik) taban = Math.min(0.035, Math.max(0.004, taban * 0.94 + rms * 0.06));
+        if (!kaydediyor) {
+          onTamponEkle(onTampon, parca, ON_TAMPON_ORNEK);
+          if (rms < esik) taban = Math.min(0.032, Math.max(0.004, taban * 0.94 + rms * 0.06));
           if (rms > esik) {
-            baslatSegment();
-            konusmaMs = ADIM_MS;
+            kaydediyor = true;
+            parcalar = [...onTampon];
+            onTampon.length = 0;
+            baslangic = simdi;
+            sonSes = simdi;
+            konusmaMs = sureMs;
             tepeRms = rms;
             seviye(Math.min(1, rms * 9));
           } else {
@@ -488,18 +526,20 @@ export function surekliDinle({
           return;
         }
 
+        parcalar.push(parca);
         if (rms > tepeRms) tepeRms = rms;
         if (rms > esik) {
           sonSes = simdi;
-          konusmaMs += ADIM_MS;
+          konusmaMs += sureMs;
           seviye(Math.min(1, rms * 9));
         } else {
           seviye(Math.min(0.15, rms * 4));
         }
         if (simdi - sonSes >= a.sessizlikMs || simdi - baslangic >= AZAMI_MS) {
-          parcayiBitir(false);
+          parcayiCoz();
         }
-      }, ADIM_MS);
+      });
+      durum('hazir');
     }).catch((h) => {
       aktif = false;
       hata(h?.name === 'NotAllowedError' ? HATALAR['not-allowed'] : 'Mikrofon açılamadı.');
@@ -508,24 +548,22 @@ export function surekliDinle({
     return {
       duraklat() {
         durakli = true;
-        parcayiBitir(true);
-        seviye(0);
+        sifirla();
       },
       devam() {
         if (!aktif) return;
+        sifirla();
         durakli = false;
         durum('hazir');
       },
       durdur() {
         aktif = false;
         durakli = true;
-        clearInterval(zamanlayici);
-        parcayiBitir(true);
+        sifirla();
+        pcm?.kapat();
         akis?.getTracks().forEach((t) => t.stop());
-        sesCtx?.close().catch(() => {});
+        pcm = null;
         akis = null;
-        sesCtx = null;
-        seviye(0);
       },
     };
   }
@@ -589,23 +627,21 @@ export function surekliDinle({
   };
 }
 
-/** Ses tanıtma ve test için kısa (varsayılan 3,8 sn) mikrofon kaydı alır; { bitir(), iptal(), sonuc: Promise<Blob> }. */
+/** Ses tanıtma ve test için kısa (varsayılan 3,8 sn) 16 kHz WAV mikrofon kaydı alır; { bitir(), iptal(), sonuc: Promise<Blob> }. */
 export function sesOrnegiKaydet({ sureMs = 3800, seviye = () => {} } = {}) {
   let akis = null;
-  let sesCtx = null;
-  let kaydedici = null;
-  let saat = null;
+  let pcm = null;
   let otomatik = null;
+  let bittiMi = false;
   let iptalMi = false;
   const parcalar = [];
 
   const temizle = () => {
-    clearInterval(saat);
     clearTimeout(otomatik);
+    pcm?.kapat();
     akis?.getTracks().forEach((t) => t.stop());
-    sesCtx?.close().catch(() => {});
+    pcm = null;
     akis = null;
-    sesCtx = null;
     seviye(0);
   };
 
@@ -613,41 +649,34 @@ export function sesOrnegiKaydet({ sureMs = 3800, seviye = () => {} } = {}) {
   let redDis = null;
   const sonuc = new Promise((coz, red) => { cozDis = coz; redDis = red; });
 
+  const sonlandir = () => {
+    if (bittiMi) return;
+    bittiMi = true;
+    temizle();
+    if (iptalMi || !parcalar.length) { cozDis(null); return; }
+    cozDis(new Blob([wavOlustur(parcalar, HEDEF_HZ)], { type: 'audio/wav' }));
+  };
+
   navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-  }).then((stream) => {
-    if (iptalMi) { stream.getTracks().forEach((t) => t.stop()); cozDis(null); return; }
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+  }).then(async (stream) => {
+    if (iptalMi || bittiMi) { stream.getTracks().forEach((t) => t.stop()); cozDis(null); return; }
     akis = stream;
-    const tur = kayitTuru();
-    kaydedici = new MediaRecorder(stream, tur ? { mimeType: tur } : undefined);
-    kaydedici.ondataavailable = (o) => { if (o.data.size) parcalar.push(o.data); };
-    kaydedici.onstop = () => {
-      temizle();
-      if (iptalMi || !parcalar.length) { cozDis(null); return; }
-      cozDis(new Blob(parcalar, { type: kaydedici.mimeType || 'audio/webm' }));
-    };
-    kaydedici.start(200);
-    sesCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const analiz = sesCtx.createAnalyser();
-    analiz.fftSize = 1024;
-    sesCtx.createMediaStreamSource(stream).connect(analiz);
-    const buf = new Float32Array(analiz.fftSize);
-    saat = setInterval(() => {
-      if (!sesCtx) return;
-      analiz.getFloatTimeDomainData(buf);
-      let top = 0;
-      for (let i = 0; i < buf.length; i += 1) top += buf[i] * buf[i];
-      seviye(Math.sqrt(top / buf.length));
-    }, 50);
-    otomatik = setTimeout(() => { if (kaydedici && kaydedici.state !== 'inactive') kaydedici.stop(); }, sureMs);
+    pcm = await pcmAkisKur(stream, (parca, rms) => {
+      if (iptalMi || bittiMi) return;
+      parcalar.push(parca);
+      seviye(rms);
+    });
+    otomatik = setTimeout(sonlandir, sureMs);
   }).catch((h) => {
+    bittiMi = true;
     temizle();
     redDis(new Error(h?.name === 'NotAllowedError' ? HATALAR['not-allowed'] : 'Mikrofon açılamadı.'));
   });
 
   return {
     sonuc,
-    bitir: () => { if (kaydedici && kaydedici.state !== 'inactive') kaydedici.stop(); },
-    iptal: () => { iptalMi = true; if (kaydedici && kaydedici.state !== 'inactive') { try { kaydedici.stop(); } catch { /* */ } } else { temizle(); cozDis?.(null); } },
+    bitir: sonlandir,
+    iptal: () => { iptalMi = true; sonlandir(); },
   };
 }
