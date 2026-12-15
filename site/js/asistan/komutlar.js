@@ -297,7 +297,7 @@ export function coz(metin, baglam, simdi = new Date()) {
   }
 
   // ---- fotoğraf: "kamerayı aç", "Devre Teorisi kartına fotoğraf çek", "görseli karta kaydet"
-  // ("görselleri aç/göster/gir" bölüm gezinmesidir, kamera değil)
+  // ("görselleri aç/göster/gir" bölüm gezinmesidir; "şu resmi aç" bilgisayardaki yerel resmi açma isteğidir)
   const kameraSozu = /\bkamera\w*/.test(n);
   const fotoSozu = /\b(fotograf|foto|resim|gorsel)\w*/.test(n);
   if ((kameraSozu && /\b(ac|cek|cekelim|kaydet|al|cekiyim|cekeyim)\w*\b/.test(n)) || (fotoSozu && /\b(cek|cekelim|cekeyim|kaydet|al)\w*\b/.test(n))) {
@@ -309,6 +309,9 @@ export function coz(metin, baglam, simdi = new Date()) {
   const grupIstegi = /\b(grup|cekmece)\w*/.test(n);
   const h = hedefBul(m, adaylar, grupIstegi ? 'grup' : null);
   if (h.durum === 'yok') {
+    // Bilgisayar klasörü/yerel dosya ("masaüstündeki dosyayı aç", "şu resmi aç") modele bırakılır
+    if (/\b(masaustu\w*|indirilenler|belgeler|bilgisayar\w*|packet|tracer|cisco|matlab|obsidian|arduino|guncelle\w*)\b/.test(n)) return null;
+    if (/\b(su|bu|o)\s+(resm\w*|dosya\w*|pdf\w*)\b/.test(n)) return null;
     // kart adı yok ama bölüm var: "görsellere gir", "notlara gir", "dosyalara gir" → açık olan kartın bölümü
     const bolumAdi = ACMA.test(u) ? (BOLUMLER.find(([, re]) => re.test(n)) || [null])[0] : null;
     return bolumAdi ? { tur: 'ac', hedef: mevcutKlasor, bolum: bolumAdi } : null;
@@ -341,6 +344,7 @@ const UYGULAMA_ALAKA = new RegExp(
   + 'dosya\\w*|kart\\w*|klasor\\w*|grup\\w*|cekmece\\w*|tekrar\\w*|cop\\w*|silinen\\w*|soru kart\\w*|'
   + 'formul\\w*|sablon\\w*|yer imi|ders\\w*|proje\\w*|calis\\w*|sinav plan\\w*|siradaki|'
   + 'tarayici\\w*|google\\w*|youtube\\w*|wikipedia\\w*|vikipedi\\w*|github\\w*|internet\\w*|web\\w*|site\\w*|link\\w*|ekran goruntusu|indir\\w*|'
+  + 'packet|tracer|cisco|matlab|simulink|arduino|obsidian|stm32|uygulama\\w*|bilgisayar\\w*|masaustu\\w*|indirilenler|resim\\w*|resm\\w*|belgeler|guncelle\\w*|sistem\\w*|pencere\\w*|topoloji|router|switch|vlan|dhcp|'
   + 'laplace|fourier|bode|nyquist|integral|turev|matris|vektor|maxwell|devre|empedans|gerilim|guc sistem\\w*|'
   + 'kac gun|ne kaldi|ne calis\\w*'
   + ')\\b',

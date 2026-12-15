@@ -1,0 +1,147 @@
+/* Bağımsız Masaüstü Asistanı penceresi (asistan.html):
+   Ana Dijital Masa arayüzünden bağımsız çalışan kompakt masaüstü eşlikçi penceresi. */
+
+body.masaustu-asistan {
+  margin: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--zemin);
+  color: var(--murekkep);
+}
+
+#masaustu-kok {
+  height: 100%;
+}
+
+.ma-kabuk {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--zemin);
+  color: var(--murekkep);
+}
+
+.ma-ust {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--b2);
+  padding: var(--b2) var(--b3);
+  border-bottom: 1px solid var(--cizgi);
+}
+
+.ma-marka {
+  display: flex;
+  align-items: center;
+  gap: var(--b2);
+  min-width: 0;
+}
+
+.ma-marka strong {
+  font-family: var(--yazi-baslik);
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.ma-durum-nokta {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--soluk);
+  flex: none;
+}
+
+.ma-durum-nokta.etkin {
+  background: var(--murekkep);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--murekkep) 20%, transparent);
+}
+
+.ma-ust-sag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ma-kure-alan {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: var(--b3) var(--b3) var(--b2);
+  border-bottom: 1px solid var(--cizgi);
+}
+
+.ma-kure-satir {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--b3);
+}
+
+.ma-kure-alan .as-kure {
+  width: 96px;
+  height: 96px;
+}
+
+.ma-altyazi {
+  margin: 0;
+  font-size: var(--t-xs);
+  color: var(--soluk);
+  text-align: center;
+  max-width: 92%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ma-akis {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--b3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--b2);
+}
+
+.ma-gunluk {
+  flex: none;
+  max-height: 40dvh;
+  overflow-y: auto;
+  padding: var(--b3);
+  border-bottom: 1px solid var(--cizgi);
+  background: var(--yuzey);
+}
+
+.ma-giris {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--b2);
+  padding: var(--b2) var(--b3) var(--b3);
+  border-top: 1px solid var(--cizgi);
+  background: var(--zemin);
+}
+
+.ma-giris .as-alan {
+  flex: 1;
+  min-height: 38px;
+  max-height: 120px;
+}
+
+.ma-ornekler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin-top: var(--b2);
+}
+
+.ma-ornekler .dugme {
+  font-size: var(--t-xs);
+  min-height: 32px;
+  padding: 4px 10px;
+}
