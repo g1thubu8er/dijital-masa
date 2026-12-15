@@ -215,6 +215,8 @@ export const api = {
   odak: (id, dakika, konu = null) => istek('POST', `${k(id)}/odak`, { dakika, konu }, { aciklama: 'Odak süresi' }),
   yedek: () => istek('GET', '/api/yedek'),
   takvim: (bas, bit) => istek('GET', `/api/takvim?bas=${encodeURIComponent(bas)}&bit=${encodeURIComponent(bit)}`),
+  ajandaOku: (tarih) => istek('GET', `/api/ajanda/${encodeURIComponent(tarih)}`),
+  ajandaKaydet: (tarih, veri) => istek('PUT', `/api/ajanda/${encodeURIComponent(tarih)}`, veri, { aciklama: `${tarih} ajandası` }),
   hatirlatmaEkle: (id, metin, zaman, yinele = '') => istek('POST', `${k(id)}/hatirlatmalar`,
     { metin, zaman, id: kimlik(), ...(yinele ? { yinele } : {}) },
     { aciklama: `"${metin}" hatırlatması`, klasor: klasorAdi(id) }),

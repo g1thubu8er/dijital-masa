@@ -14,7 +14,7 @@ import {
 import { simdiAc } from '../simdi.js';
 import { telefonPenceresi } from '../telefon.js';
 import { temaAl, temaDegistir, temaSinifi } from '../tema.js';
-import { yerelMi } from '../uzak.js';
+import { androidUygulamaMi, uzakMi, yerelMi } from '../uzak.js';
 import { grupKutuKur, klasorIslemleri, kutuKur } from './kutu.js';
 import { secimKur } from './secim.js';
 
@@ -63,8 +63,33 @@ export async function anaGorunum(ctx) {
     class: 'dugme ana-duzenle', type: 'button', title: 'Klasörleri seçip grupla',
     on: { click: () => secim.ac() },
   }, ikon('kalem'), 'Düzenle');
+  const apkDugme = (uzakMi() && !androidUygulamaMi())
+    ? el('a', {
+      class: 'dugme ana-apk', href: 'indirme/dijital-masa.apk', download: 'dijital-masa.apk',
+      title: 'Arka planda dinleyen ve telefon ayarlarını yöneten yerel Android uygulamasını indir',
+    }, ikon('telefon'), 'Android APK')
+    : androidUygulamaMi()
+      ? (() => {
+        const acikMi = () => Boolean(window.AndroidMasa?.servisAcik?.());
+        const dug = el('button', {
+          class: 'dugme ana-apk', type: 'button',
+          on: {
+            click: () => {
+              const yeni = !acikMi();
+              window.AndroidMasa?.servisAyarla?.(yeni);
+              setTimeout(() => {
+                dug.textContent = acikMi() ? 'Arka Dinleme: Açık' : 'Arka Dinleme: Kapalı';
+                bildir(yeni ? 'Android arka plan dinlemesi açıldı' : 'Android arka plan dinlemesi kapatıldı');
+              }, 250);
+            },
+          },
+          text: acikMi() ? 'Arka Dinleme: Açık' : 'Arka Dinleme: Kapalı',
+        });
+        return dug;
+      })()
+      : null;
   const alt = el('footer', { class: 'ana-alt' },
-    el('div', { class: 'ana-alt-normal' }, el('div', { class: 'ana-alt-sol' }, simdiDugme, takvimDugme, gelenDugme, duzenleDugme), temaDugme));
+    el('div', { class: 'ana-alt-normal' }, el('div', { class: 'ana-alt-sol' }, simdiDugme, takvimDugme, gelenDugme, duzenleDugme, apkDugme), temaDugme));
   const asistanKure = asistanArayuzu();
   const kok = el('section', { class: `gorunum ana ${temaSinifi()}`, 'aria-label': 'Klasörler' },
     el('header', { class: 'ust' },

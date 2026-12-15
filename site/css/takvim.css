@@ -220,6 +220,102 @@
   font-weight: 600;
 }
 
+.tg-not {
+  color: var(--murekkep);
+  font-weight: 600;
+}
+
+.tg-gorev {
+  color: var(--soluk);
+  font-family: var(--yazi-mono);
+}
+
+.ta-baslik-satir {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--b2);
+}
+
+.ta-gun-gezin {
+  display: flex;
+  align-items: center;
+  gap: var(--b1);
+}
+
+.ta-bolum-ust {
+  display: flex;
+  align-items: center;
+  gap: var(--b2);
+  margin-bottom: var(--b2);
+}
+
+.ta-bolum-ust h3 {
+  margin: 0;
+  flex: 1;
+}
+
+.ta-not-durum {
+  font-size: var(--t-xs);
+}
+
+.ta-kucuk-dugme {
+  padding: 3px var(--b2);
+  font-size: var(--t-xs);
+  color: var(--murekkep);
+  background: transparent;
+  border: 1px solid var(--cizgi);
+  border-radius: var(--r-tam);
+  cursor: pointer;
+}
+
+.ta-kucuk-dugme:hover {
+  border-color: var(--murekkep);
+}
+
+.ta-not-alan {
+  width: 100%;
+  min-height: 82px;
+  resize: vertical;
+  line-height: 1.5;
+  font-family: inherit;
+}
+
+.ta-gorev-ekle {
+  display: flex;
+  gap: var(--b2);
+  margin-top: var(--b2);
+}
+
+.ta-gorev-girdi {
+  flex: 1;
+  min-width: 0;
+}
+
+.ta-gorev-sil {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--soluk);
+  background: transparent;
+  border: none;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.ta-gorev-sil:hover {
+  color: var(--murekkep);
+  background: color-mix(in srgb, var(--murekkep) 8%, transparent);
+}
+
+.ta-gorev-sil svg {
+  width: 15px;
+  height: 15px;
+}
+
 /* ------------------------------------------------------------- ayrıntı */
 .takvim-ayrinti {
   display: flex;

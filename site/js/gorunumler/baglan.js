@@ -4,7 +4,7 @@
 import { api } from '../api.js';
 import { el } from '../ortak.js';
 import { temaSinifi } from '../tema.js';
-import { anahtarKaydet } from '../uzak.js';
+import { anahtarKaydet, androidUygulamaMi } from '../uzak.js';
 
 function cihazAdi() {
   const ua = navigator.userAgent;
@@ -61,6 +61,10 @@ export function baglanGoster(sahne) {
         el('li', { text: 'Çıkan 6 haneli kodu buraya yaz.' })),
       el('label', { class: 'gizli-etiket', for: 'baglan-kod', text: 'Eşleştirme kodu' }),
       kod, dugme, durum,
+      !androidUygulamaMi() && el('a', {
+        class: 'dugme', href: 'indirme/dijital-masa.apk', download: 'dijital-masa.apk',
+        text: 'Android Uygulamasını (APK) İndir',
+      }),
       el('p', { class: 'mono soluk baglan-not', text: 'Verilerin bilgisayarında kalır; telefon onlara Cloudflare tüneliyle ulaşır.' })));
 
   sahne.replaceChildren(kok);

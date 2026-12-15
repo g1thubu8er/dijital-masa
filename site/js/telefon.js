@@ -110,6 +110,7 @@ export async function telefonPenceresi() {
     el('h3', { class: 'mono soluk tel-baslik', text: 'Bağlı cihazlar' }),
     liste,
     el('div', { class: 'pencere-eylemler' },
+      el('a', { class: 'dugme', href: 'indirme/dijital-masa.apk', download: 'dijital-masa.apk', text: 'Android APK İndir' }),
       el('button', { class: 'dugme dugme-birincil', type: 'button', text: 'Kapat', on: { click: () => pencere.close() } })),
   );
   pencere.classList.add('tel-pencere');

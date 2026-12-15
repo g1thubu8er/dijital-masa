@@ -8,13 +8,24 @@ const ANAHTAR = 'dm:anahtar';
 /** Uygulama bilgisayarın dışından mı açıldı? */
 export const uzakMi = () => Boolean(SUNUCU);
 export const yerelMi = () => !uzakMi();
+export const androidUygulamaMi = () => Boolean(typeof window !== 'undefined' && window.AndroidMasa);
 
 /** API adreslerinin önüne gelen kök: yerelde ve tünel adresinde boş, Pages'te tünel adresi. */
 export const sunucuKoku = () => (SUNUCU && SUNUCU !== 'self' ? SUNUCU.replace(/\/+$/, '') : '');
 
+function androidEsle(deger) {
+  try {
+    if (typeof window !== 'undefined' && window.AndroidMasa?.baglantiKaydet) {
+      window.AndroidMasa.baglantiKaydet(sunucuKoku() || location.origin, deger || '');
+    }
+  } catch { /* tarayıcıda yok */ }
+}
+
 export function anahtar() {
   try {
-    return localStorage.getItem(ANAHTAR);
+    const a = localStorage.getItem(ANAHTAR);
+    if (a) androidEsle(a);
+    return a;
   } catch {
     return null;
   }
@@ -22,10 +33,12 @@ export function anahtar() {
 
 export function anahtarKaydet(deger) {
   localStorage.setItem(ANAHTAR, deger);
+  androidEsle(deger);
 }
 
 export function anahtarSil() {
   localStorage.removeItem(ANAHTAR);
+  androidEsle('');
 }
 
 /** fetch/XHR başlıkları; yalnız uzak kipte ve anahtar varsa. */

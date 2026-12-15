@@ -611,7 +611,8 @@ async function durumuYenile() {
     s.kalan = d.kalan;
     s.sesVar = Boolean(d.ses);
     s.dinleVar = Boolean(d.dinle);
-    s.arkaDinleme = !uzakMi() && Boolean(d.arka_dinleme);
+    const androidServis = Boolean(window.AndroidMasa?.servisAcik?.());
+    s.arkaDinleme = androidServis || (!uzakMi() && Boolean(d.arka_dinleme));
     if (d.ses_profili) s.sesProfili = d.ses_profili;
     if (s.uyanik) hazirCumleleriYukle();
     uyanikGuncelle();

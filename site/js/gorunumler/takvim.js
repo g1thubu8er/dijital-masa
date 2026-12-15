@@ -77,15 +77,20 @@ export async function takvimGorunum(ctx) {
     klasorler = liste.klasorler;
   }
 
-  const gunVerisi = (iso) => veri.gunler[iso] || { sinav: [], hatirlatma: [], tekrar: [], biten: [], odak: {}, odak_dk: 0 };
+  const gunVerisi = (iso) => veri.gunler[iso] || { sinav: [], hatirlatma: [], tekrar: [], biten: [], odak: {}, odak_dk: 0, not: '', gorev: [] };
 
   // ------------------------------------------------------------- ızgara
   function hucre(d) {
     const iso = isoGun(d);
     const g = gunVerisi(iso);
     const acikHatirlatma = g.hatirlatma.filter((h) => !h.bitti);
+    const gorevler = g.gorev || [];
+    const bitenGorev = gorevler.filter((x) => x.bitti).length;
+    const gunNotu = String(g.not || '').trim();
     const satirlar = [
       ...g.sinav.map((s) => el('span', { class: 'tg-sinav', text: `Sınav · ${s.klasor}` })),
+      gunNotu ? el('span', { class: 'tg-not', text: `✎ ${gunNotu.split(/\r?\n/)[0].slice(0, 32)}` }) : null,
+      gorevler.length ? el('span', { class: 'tg-gorev', text: `☑ ${bitenGorev}/${gorevler.length} görev` }) : null,
       ...acikHatirlatma.slice(0, 2).map((h) => el('span', { text: `${saatYaz(h.zaman)} ${h.metin}` })),
       acikHatirlatma.length > 2 ? el('span', { class: 'soluk', text: `+${acikHatirlatma.length - 2} hatırlatma` }) : null,
       g.tekrar.length ? el('span', { text: `${g.tekrar.length} tekrar` }) : null,
@@ -93,6 +98,8 @@ export async function takvimGorunum(ctx) {
     ];
     const etiket = [
       `${d.getDate()} ${AYLAR[d.getMonth()]}, ${GUNLER[haftaGunu(d)]}`,
+      gunNotu && 'günlük not var',
+      gorevler.length && `${bitenGorev}/${gorevler.length} görev`,
       g.sinav.length && `${g.sinav.length} sınav`,
       acikHatirlatma.length && `${acikHatirlatma.length} hatırlatma`,
       g.tekrar.length && `${g.tekrar.length} tekrar`,
@@ -224,10 +231,131 @@ export async function takvimGorunum(ctx) {
       return el('li', { class: 'ta-satir' }, el('span', { class: 'ta-metin', text: `${dk} dakika` }), klasorBag(kid, ad));
     });
 
+    // Günlük Ajanda Notu (otomatik + anında kaydetme)
+    const kayitliGun = () => {
+      if (!veri.gunler[secili]) veri.gunler[secili] = { sinav: [], hatirlatma: [], tekrar: [], biten: [], odak: {}, odak_dk: 0, not: '', gorev: [] };
+      return veri.gunler[secili];
+    };
+    const notDurum = el('span', { class: 'mono soluk ta-not-durum' });
+    const notAlani = el('textarea', {
+      class: 'girdi ta-not-alan',
+      rows: 3,
+      maxlength: 12000,
+      placeholder: `${d.getDate()} ${AYLAR[d.getMonth()]} için günlük notun, planın veya düşüncelerin…`,
+      'aria-label': 'Günlük ajanda notu',
+    });
+    notAlani.value = g.not || '';
+    const notBoyutla = () => {
+      notAlani.style.height = 'auto';
+      notAlani.style.height = `${Math.max(82, Math.min(notAlani.scrollHeight + 4, 260))}px`;
+    };
+    let notZaman = null;
+    const gunNotKaydet = async (sessiz = true) => {
+      clearTimeout(notZaman);
+      const hedefGun = secili;
+      const yeniMetin = notAlani.value;
+      notDurum.textContent = 'Kaydediliyor…';
+      try {
+        const s = await api.ajandaKaydet(hedefGun, { not: yeniMetin });
+        const kayit = veri.gunler[hedefGun] || kayitliGun();
+        kayit.not = s.not ?? yeniMetin;
+        notDurum.textContent = 'Kaydedildi';
+        izgaraCiz();
+        if (!sessiz) bildir('Günlük not kaydedildi');
+      } catch (hata) {
+        notDurum.textContent = 'Kaydedilemedi';
+        hataBildir(hata);
+      }
+    };
+    notAlani.addEventListener('input', () => {
+      notBoyutla();
+      notDurum.textContent = 'Değiştirildi…';
+      clearTimeout(notZaman);
+      notZaman = setTimeout(() => gunNotKaydet(true), 650);
+    });
+    notAlani.addEventListener('keydown', (olay) => {
+      if ((olay.ctrlKey || olay.metaKey) && olay.key === 'Enter') {
+        olay.preventDefault();
+        gunNotKaydet(false);
+      }
+    });
+    requestAnimationFrame(notBoyutla);
+    const notBolumu = el('section', { class: 'ta-bolum ta-ajanda-not' },
+      el('div', { class: 'ta-bolum-ust' },
+        el('h3', { class: 'mono soluk', text: 'Günlük not (Ajanda)' }),
+        notDurum,
+        el('button', { class: 'ta-kucuk-dugme mono', type: 'button', text: 'Kaydet', on: { click: () => gunNotKaydet(false) } })),
+      notAlani);
+
+    // Günlük Görevler (yapılacaklar listesi)
+    const gorevListesi = [...(g.gorev || [])];
+    const gorevKaydet = async (yeniListe) => {
+      const hedefGun = secili;
+      try {
+        const s = await api.ajandaKaydet(hedefGun, { gorevler: yeniListe });
+        const kayit = veri.gunler[hedefGun] || kayitliGun();
+        kayit.gorev = s.gorevler || yeniListe;
+        izgaraCiz();
+        ayrintiCiz();
+      } catch (hata) {
+        hataBildir(hata);
+      }
+    };
+    const gorevSatirlari = gorevListesi.map((grv, idx) => {
+      const kutucuk = el('button', {
+        class: 'kutucuk', type: 'button', role: 'checkbox', 'aria-checked': String(Boolean(grv.bitti)),
+        'aria-label': `${grv.metin}: ${grv.bitti ? 'tamamlandı' : 'yapılacak'}`,
+        on: {
+          click: () => {
+            const guncel = gorevListesi.map((x, i) => (i === idx ? { ...x, bitti: !x.bitti } : x));
+            gorevKaydet(guncel);
+          },
+        },
+      }, ikon('tik'));
+      const silDugme = el('button', {
+        class: 'ta-gorev-sil', type: 'button', title: 'Görevi sil', 'aria-label': `${grv.metin} görevini sil`,
+        on: { click: () => gorevKaydet(gorevListesi.filter((_, i) => i !== idx)) },
+      }, ikon('kapat'));
+      return el('li', { class: `ta-satir${grv.bitti ? ' bitti' : ''}` },
+        kutucuk,
+        el('span', { class: 'ta-metin', text: grv.metin }),
+        silDugme);
+    });
+    const gorevGirdi = el('input', {
+      class: 'girdi ta-gorev-girdi', id: 'takvim-gorev', maxlength: 300, autocomplete: 'off',
+      placeholder: 'Bu güne görev ekle…', 'aria-label': 'Günlük görev ekle',
+    });
+    const gorevEkle = () => {
+      const metin = gorevGirdi.value.trim();
+      if (!metin) { gorevGirdi.focus(); return; }
+      gorevGirdi.value = '';
+      gorevKaydet([...gorevListesi, { metin, bitti: false }]);
+    };
+    gorevGirdi.addEventListener('keydown', (olay) => {
+      if (olay.key === 'Enter') { olay.preventDefault(); gorevEkle(); }
+    });
+    const gorevBolumu = el('section', { class: 'ta-bolum ta-ajanda-gorev' },
+      el('h3', { class: 'mono soluk', text: `Günlük görevler${gorevListesi.length ? ` (${gorevListesi.filter((x) => x.bitti).length}/${gorevListesi.length})` : ''}` }),
+      gorevSatirlari.length ? el('ul', {}, gorevSatirlari) : null,
+      el('div', { class: 'ta-gorev-ekle' },
+        gorevGirdi,
+        el('button', { class: 'dugme', type: 'button', text: 'Ekle', on: { click: gorevEkle } })));
+
+    const gunAdim = (farkGun) => {
+      const hedef = new Date(d.getFullYear(), d.getMonth(), d.getDate() + farkGun);
+      sec(isoGun(hedef));
+    };
+
     ayrinti.replaceChildren(...[
       el('div', { class: 'ta-baslik' },
-        el('h2', { text: `${d.getDate()} ${AYLAR[d.getMonth()]}` }),
+        el('div', { class: 'ta-baslik-satir' },
+          el('h2', { text: `${d.getDate()} ${AYLAR[d.getMonth()]}` }),
+          el('div', { class: 'ta-gun-gezin' },
+            ikonDugme('sol', 'Önceki gün', () => gunAdim(-1)),
+            ikonDugme('sag', 'Sonraki gün', () => gunAdim(1)))),
         el('span', { class: 'mono soluk', text: `${GUNLER[haftaGunu(d)]} · ${goreli}` })),
+      notBolumu,
+      gorevBolumu,
       bolum('Sınav', g.sinav.map((s) => el('li', { class: 'ta-satir ta-sinav' }, el('span', { class: 'ta-metin', text: s.klasor }), klasorBag(s.kid, 'Aç')))),
       bolum('Hatırlatmalar', hatirlatmalar),
       bolum('Tekrar', g.tekrar.map((t) => el('li', { class: 'ta-satir' },
@@ -238,9 +366,6 @@ export async function takvimGorunum(ctx) {
         })))),
       bolum('Biten konular', g.biten.map((b) => el('li', { class: 'ta-satir' }, el('span', { class: 'ta-metin', text: b.konu }), klasorBag(b.kid, b.klasor)))),
       bolum('Odak', odakSatirlari),
-      !g.sinav.length && !g.hatirlatma.length && !g.tekrar.length && !g.biten.length && !odakSatirlari.length
-        ? el('p', { class: 'soluk ta-bos', text: 'Bu gün için kayıt yok.' })
-        : null,
       ekleFormu(),
     ].filter(Boolean));
   }
@@ -349,7 +474,7 @@ export async function takvimGorunum(ctx) {
       await yukle();
       izgaraCiz();
       const aktifEl = document.activeElement;
-      if (!aktifEl || !ayrinti.contains(aktifEl) || aktifEl.tagName !== 'INPUT') ayrintiCiz();
+      if (!aktifEl || !ayrinti.contains(aktifEl) || !['INPUT', 'TEXTAREA'].includes(aktifEl.tagName)) ayrintiCiz();
     },
     yik: () => {}, // dinleyiciler kök öğeye bağlı; görünümle birlikte kalkar
   };
