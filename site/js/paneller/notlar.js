@@ -23,6 +23,22 @@ export function sablonuDoldur(sablon, klasorAdi, bugun = new Date()) {
   return { metin: bas + doldur(kalan.join('')), imlec: bas.length }; // işaret yoksa imleç sonda
 }
 
+/**
+ * Arka plan tazelemesinde (panel.js Object.assign) gelen sunucu listesini ekrandaki listeyle birleştirir.
+ * Ekrandaki kartlar kendi not nesnelerine bağlıdır; sunucunun yeni nesneleri listeye konursa yazılanlar
+ * kaydedilen listeye girmez (not boş kaydedilir). Bu yüzden aynı kimlikli notta EKRANDAKİ nesne kalır.
+ * bilinen: sunucuda daha önce görülmüş kimlikler. Sunucuda olup ekranda olmayan not bilinmiyorsa başka yerde
+ * eklenmiştir (başa eklenir), biliniyorsa burada silinmiştir (gelmez). Ekranda olup sunucuda olmayan not
+ * bilinmiyorsa henüz gönderilmemiş yeni nottur (kalır), biliniyorsa başka yerde silinmiştir (yazılan not hariç).
+ */
+export function notlariBirlestir(ekrandaki, sunucudaki, bilinen, yazilanId = null) {
+  const sunucuIdler = new Set(sunucudaki.map((n) => n.id));
+  const ekranIdler = new Set(ekrandaki.map((n) => n.id));
+  const yeniGelen = sunucudaki.filter((n) => !ekranIdler.has(n.id) && !bilinen.has(n.id));
+  const kalan = ekrandaki.filter((n) => sunucuIdler.has(n.id) || !bilinen.has(n.id) || n.id === yazilanId);
+  return [...yeniGelen, ...kalan];
+}
+
 export default {
   ad: 'notlar',
   baslik: 'Notlar',
@@ -48,10 +64,18 @@ export default {
       el('strong', { text: 'Pano boş' }),
       el('span', { text: 'Aklına geleni yaz; yazdıkça kaydedilir.' }));
 
+    // Sunucuda görülmüş not kimlikleri (notlariBirlestir: başka yerde eklenen/silinen notu ayırt etmek için)
+    const bilinen = new Set(k.notlar.map((n) => n.id));
+    // Ekranın sahip olduğu liste: arka plan tazelemesi k.notlar'ı değiştirse de yazılanlar burada
+    let ekrandaki = k.notlar;
+    let cizBekliyor = false;
+
     const kaydet = geciktir(async (ek = {}) => {
       durum.textContent = 'kaydediliyor…';
+      const giden = k.notlar;
       try {
-        await api.notlar(k.id, k.notlar, ek);
+        await api.notlar(k.id, giden, ek);
+        for (const n of giden) bilinen.add(n.id);
         durum.textContent = 'kaydedildi';
       } catch (h) {
         durum.textContent = 'kaydedilemedi';
@@ -145,6 +169,8 @@ export default {
     }
 
     function ciz() {
+      cizBekliyor = false;
+      ekrandaki = k.notlar;
       const sirali = [...k.notlar.filter((n) => n.sabit), ...k.notlar.filter((n) => !n.sabit)];
       pano.replaceChildren(...sirali.map((n) => kartKur(n)));
       bos.hidden = k.notlar.length > 0;
@@ -215,16 +241,34 @@ export default {
       if (kaydet.bekliyor()) kaydet.hemen({ keepalive: true });
     };
     window.addEventListener('pagehide', sayfaGizlendi);
+    // Yazarken ertelenen çizim: odak panonun dışına çıkınca (başka nota geçişte değil)
+    const odakCikti = (olay) => {
+      if (cizBekliyor && !pano.contains(olay.relatedTarget)) setTimeout(() => { if (cizBekliyor) ciz(); }, 0); // rAF değil: gizli pencerede çalışmaz
+    };
+    pano.addEventListener('focusout', odakCikti);
     return {
       odak: () => (pano.querySelector('textarea:not([hidden])') || ctx.ustSag.querySelector('.dugme-birincil'))?.focus({ preventScroll: true }),
       yenile: () => {
         // Kullanıcı bir not kartında aktif olarak yazıyorsa elindeki metni kesme; odak dışarıdaysa anında çiz
         const aktifEl = document.activeElement;
-        if (aktifEl && pano.contains(aktifEl) && aktifEl.tagName === 'TEXTAREA') return;
+        const yaziyor = Boolean(aktifEl && pano.contains(aktifEl) && aktifEl.tagName === 'TEXTAREA');
+        const sunucudaki = k.notlar;
+        // Yazılıyorsa ya da gönderilmemiş değişiklik varsa ekrandaki nesneler kalır (yoksa not boş kaydedilirdi)
+        if (sunucudaki !== ekrandaki && (yaziyor || kaydet.bekliyor())) {
+          const yazilanId = yaziyor ? aktifEl.closest('.not')?.dataset.id : null;
+          k.notlar = notlariBirlestir(ekrandaki, sunucudaki, bilinen, yazilanId);
+        }
+        for (const n of sunucudaki) bilinen.add(n.id);
+        if (yaziyor) {
+          ekrandaki = k.notlar;
+          cizBekliyor = true; // odak panodan çıkınca çizilir (başka yerde eklenen notlar o zaman görünür)
+          return;
+        }
         ciz();
       },
       yik: () => {
         window.removeEventListener('pagehide', sayfaGizlendi);
+        pano.removeEventListener('focusout', odakCikti);
         // boş notları bırakma
         const once = k.notlar.length;
         k.notlar = k.notlar.filter((n) => n.metin.trim());
