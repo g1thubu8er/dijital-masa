@@ -2,18 +2,19 @@
 // son başarılı kopya. API verisi burada değil, api.js'te önbelleğe alınır: başka kökene (tünel)
 // giden isteklere hizmet çalışanı hiç karışmaz, bir tarayıcı kısıtı uygulamayı kilitleyemez.
 
-const ONBELLEK = 'dijital-masa-kabuk-30';
+const ONBELLEK = 'dijital-masa-kabuk-31';
 // Röle, bilgisayar kapalı/uyuyorsa ağ hatası değil 503/504 yanıtı verir (X-Masa-Cevrimdisi): bu da "ağ yok" sayılır.
 // Önbelleği olan sayfa için ağ beklemesi sınırlıdır; uyuyan bilgisayarın rölesi isteği 30 sn tutabilir.
 const AG_SURESI_MS = 6_000;
 const ulasilamaz = (y) => (y.status >= 502 && y.status <= 504) || y.headers.get('X-Masa-Cevrimdisi') === '1';
 
 async function agdan(istek, sinirli) {
-  if (!sinirli) return fetch(istek);
+  // no-cache: GitHub Pages dosyaları 10 dk tarayıcı önbelleğinde tutturur; sunucuya sorulmazsa eski dosya yeniymiş gibi saklanır
+  if (!sinirli) return fetch(istek, { cache: 'no-cache' });
   const denetci = new AbortController();
   const zaman = setTimeout(() => denetci.abort(), AG_SURESI_MS);
   try {
-    return await fetch(istek, { signal: denetci.signal });
+    return await fetch(istek, { signal: denetci.signal, cache: 'no-cache' });
   } finally {
     clearTimeout(zaman);
   }
@@ -109,14 +110,44 @@ self.addEventListener('message', (olay) => {
   })());
 });
 
-self.addEventListener('install', () => self.skipWaiting());
+// Sürüm geçişi: eski kabuktaki dosyaların yenileri kurulumda indirilir. Biri bile indirilemezse kurulum başarısız olur,
+// eski sürüm bütün halde kalır ve sonraki açılışta yeniden denenir (yarısı eski yarısı yeni uygulama açılmaz).
+const KABUK_ONEKI = 'dijital-masa-kabuk-';
+const eskiKabuklar = async () => (await caches.keys()).filter((ad) => ad.startsWith(KABUK_ONEKI) && ad !== ONBELLEK);
+
+async function yeniKabuguIndir() {
+  const adresler = new Set();
+  for (const ad of await eskiKabuklar()) {
+    for (const istek of await (await caches.open(ad)).keys()) adresler.add(istek.url.split(/[?#]/)[0]);
+  }
+  const kutu = await caches.open(ONBELLEK);
+  const sira = [...adresler];
+  const indir = async () => {
+    for (let adres = sira.pop(); adres; adres = sira.pop()) {
+      const yanit = await fetch(adres, { cache: 'reload' });
+      if (yanit.ok) await kutu.put(adres, yanit);
+      else if (yanit.status !== 404) throw new Error(`Yeni sürüm indirilemedi (${yanit.status}): ${adres}`); // 404: yeni sürümde yok
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, indir));
+}
+
+self.addEventListener('install', (olay) => {
+  olay.waitUntil(yeniKabuguIndir().then(() => self.skipWaiting()));
+});
 
 self.addEventListener('activate', (olay) => {
   olay.waitUntil((async () => {
+    const guncelleme = (await eskiKabuklar()).length > 0;
     for (const ad of await caches.keys()) {
       if (ad !== ONBELLEK && ad.startsWith('dijital-masa-') && ad !== 'dijital-masa-veri') await caches.delete(ad);
     }
     await self.clients.claim();
+    if (!guncelleme) return;
+    // Açık ekran eski dosyalarla yüklendi: yeni sürüm ikinci açılışı beklemeden, bulunduğu sayfada gelsin.
+    for (const p of await self.clients.matchAll({ type: 'window' })) {
+      if ('navigate' in p) p.navigate(p.url).catch(() => {}); // beklenmez: sayfanın isteği etkinleşmenin bitmesini bekler
+    }
   })());
 });
 

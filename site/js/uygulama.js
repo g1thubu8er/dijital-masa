@@ -332,6 +332,10 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     adresler: [location.href.split(/[?#]/)[0], ...performance.getEntriesByType('resource').map((x) => x.name)],
   })).catch(() => {});
   setTimeout(kabuguSakla, 3000);
+  // Uygulama kapatılmadan günlerce açık kalabilir: öne gelince yeni sürüm var mı diye bakılır.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) navigator.serviceWorker.getRegistration().then((kayit) => kayit?.update()).catch(() => {});
+  });
   navigator.serviceWorker.addEventListener('controllerchange', kabuguSakla);
 }
 
