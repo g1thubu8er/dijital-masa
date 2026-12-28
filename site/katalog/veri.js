@@ -92,7 +92,7 @@ const OZELLIKLER = [
     nasil: 'Tekrarı gelen konuda “Tekrar ettim” düğmesi; Konular’da “Tekrar” süzgeci, ana ekranda “2 tekrar”.',
   },
   {
-    no: 13, kat: 'hatirlatma', ad: 'Günün özeti', onerilen: false, emek: 1, dikkat: 2,
+    no: 13, kat: 'hatirlatma', ad: 'Günün özeti', onerilen: false, kurulu: true, emek: 1, dikkat: 2,
     ozet: 'Günün ilk açılışında tek kart: bugünün hatırlatmaları, tekrarları, yaklaşan sınavlar.',
     neden: 'Sabah her klasörü tek tek açmadan günün işini görürsün; kart kapanınca bir daha çıkmaz.',
     nasil: 'Ana ekranın üstünde ince beyaz şerit; tıklayınca yakınlaşarak açılır.',

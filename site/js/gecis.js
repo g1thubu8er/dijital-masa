@@ -5,6 +5,9 @@
 // siyahtan beyaza giden gri bir halka oluşur. Aynı anda eski görünüm kutunun
 // merkezine doğru büyüyerek kaybolur: kamera kutunun içine dalar.
 // Dışarı: aynı hareketin tersi; perde kutunun yerine geri küçülür.
+//
+// Panel penceresi: aynı perde bu kez ekranı değil, ortadaki pencerenin yerini doldurur. Karttan
+// doğar, gri halka içinden geçerken ortaya süzülür; klasör geride kalır (.arkada) ve örtüyle loşlaşır.
 
 import { azHareket, kisaHareket } from './ortak.js';
 
@@ -60,8 +63,8 @@ function perdeKur({ dis, ic, r }) {
   perde.className = 'perde';
   perde.style.setProperty('--dis', dis);
   perde.style.setProperty('--ic', ic);
-  perde.style.setProperty('--x', `${r.left + r.width / 2}px`);
-  perde.style.setProperty('--y', `${r.top + r.height / 2}px`);
+  perde.style.setProperty('--perde-x', `${r.left + r.width / 2}px`);
+  perde.style.setProperty('--perde-y', `${r.top + r.height / 2}px`);
   document.body.append(perde);
   return perde;
 }
@@ -78,20 +81,45 @@ function bitir() {
   document.body.classList.remove('geciste');
 }
 
+/** Görünümün sahnedeki katmanları: panel penceresinin altında klasör görünümü de durur. */
+const katmanlar = (g) => [g.alt?.el, g.el].filter(Boolean);
+
+function sahneyeKoy(sahne, yeni) {
+  sahne.append(...katmanlar(yeni));
+  if (yeni.alt) arkayaAl(yeni.alt, true);
+  yeni.eklendi?.();
+}
+
+/** Görünümü (varsa altındaki klasörle) sahneden kaldırır. */
+export function kaldir(g) {
+  katmanlar(g).forEach((e) => e.remove());
+  g.yik?.();
+  g.alt?.yik?.();
+}
+
+/** Pencere açıkken klasör geride durur: hafifçe küçülür, tıklanmaz, klavye ve ekran okuyucu içine girmez. */
+function arkayaAl(alt, arkada) {
+  alt.el.classList.toggle('arkada', arkada);
+  alt.el.inert = arkada;
+}
+
 /** Hareket azaltılmışsa ya da kaynak yoksa: kısa çapraz geçiş. */
 export async function solgun({ sahne, eski, yeniHazir }) {
   basla();
   try {
     const yeni = await yeniHazir;
-    yeni.el.style.opacity = '0';
-    sahne.append(yeni.el);
-  yeni.eklendi?.();
     const sure = azHareket() ? 1 : profil().solma;
-    if (eski) await eski.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: sure, fill: 'forwards' }).finished;
-    eski?.el.remove();
-    eski?.yik();
-    await yeni.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: sure, easing: profil().cikis }).finished;
-    yeni.el.style.opacity = '';
+    const soldur = (g, bas, son, ek) => Promise.all(katmanlar(g).map(
+      (e) => e.animate([{ opacity: bas }, { opacity: son }], { duration: sure, ...ek }).finished,
+    ));
+    katmanlar(yeni).forEach((e) => { e.style.opacity = '0'; });
+    sahneyeKoy(sahne, yeni);
+    if (eski) {
+      await soldur(eski, 1, 0, { fill: 'forwards' });
+      kaldir(eski);
+    }
+    await soldur(yeni, 0, 1, { easing: profil().cikis });
+    katmanlar(yeni).forEach((e) => { e.style.opacity = ''; });
     return yeni;
   } finally {
     bitir();
@@ -170,8 +198,8 @@ export async function disari({ sahne, eski, yeniHazir, hedefBul, dis, ic }) {
   const r = merkezKutu(hedef?.getBoundingClientRect());
   const yaricap = koseYaricapi(hedef);
   const k = Math.min(olcek(r), p.olcekSiniri);
-  perde.style.setProperty('--x', `${r.left + r.width / 2}px`);
-  perde.style.setProperty('--y', `${r.top + r.height / 2}px`);
+  perde.style.setProperty('--perde-x', `${r.left + r.width / 2}px`);
+  perde.style.setProperty('--perde-y', `${r.top + r.height / 2}px`);
   yeni.el.style.transformOrigin = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`;
   yeni.el.style.opacity = '';
   const ayar = { duration: p.sure, easing: p.egri, fill: 'forwards' };
@@ -191,11 +219,146 @@ export async function disari({ sahne, eski, yeniHazir, hedefBul, dis, ic }) {
   return yeni;
 }
 
+// ---------------------------------------------------------------- panel penceresi
+const PENCERE = { ac: 560, kapat: 420, icerik: 320, sol: 140 };
+const dar = () => innerWidth <= 560; // telefonda pencere alttan çekmece gibi gelir (panelpencere.css)
+
+/** Geride küçülmüş klasördeki kartın, klasör öne gelince duracağı yer. */
+function olceksizKutu(el) {
+  const gorunum = el?.closest('.gorunum');
+  if (!gorunum) return merkezKutu(null);
+  const eskiGecis = gorunum.style.transition;
+  const arkada = gorunum.classList.contains('arkada');
+  gorunum.style.transition = 'none';
+  gorunum.classList.remove('arkada');
+  const r = el.getBoundingClientRect();
+  gorunum.classList.toggle('arkada', arkada);
+  void gorunum.offsetWidth; // ölçüm bitti: geçiş yeniden açılmadan önce geride halini yerleştir
+  gorunum.style.transition = eskiGecis;
+  return merkezKutu(r);
+}
+
+/** Karttan pencereye (ya da tersi) giden perdenin iki uç karesi. */
+function pencereKareleri(p, kart, kartYaricap, w, pencereYaricap) {
+  const orta = (r) => ({ '--perde-x': `${r.left + r.width / 2}px`, '--perde-y': `${r.top + r.height / 2}px` });
+  // gri halka pencereyi tam terk edene kadar büyür (gradyanın ölçeği ekranın en uzak köşesidir)
+  const uzak = Math.hypot(Math.max(w.left + w.width / 2, innerWidth - w.left - w.width / 2),
+    Math.max(w.top + w.height / 2, innerHeight - w.top - w.height / 2));
+  const son = `${Math.round((Math.hypot(w.width, w.height) / 2 / uzak) * 100) + 46}%`;
+  return perdeKareleri(p,
+    { clipPath: kirp(kart, kartYaricap), '--c': '0%', ...orta(kart) },
+    { clipPath: kirp(w, pencereYaricap), '--c': son, ...orta(w) });
+}
+
+/** Klasördeki karttan ortadaki pencereye. eski: açık klasör görünümü (sahnede kalır). */
+export async function pencereAc({ sahne, eski, yeniHazir, kaynak, renk }) {
+  basla();
+  let perde = null;
+  try {
+    const kart = merkezKutu(kaynak?.getBoundingClientRect());
+    const kartYaricap = koseYaricapi(kaynak);
+    const yeni = await yeniHazir;
+    const { pencere, ortu } = yeni;
+    sahne.append(yeni.el);
+    arkayaAl(eski, true);
+    yeni.eklendi?.();
+    if (azHareket()) return yeni;
+    const p = profil();
+    ortu.animate([{ opacity: 0 }, { opacity: 1 }], { duration: PENCERE.ac, easing: CIKIS });
+    if (dar()) {
+      await pencere.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 380, easing: SIKI }).finished;
+      return yeni;
+    }
+    const w = pencere.getBoundingClientRect();
+    pencere.style.opacity = '0';
+    perde = perdeKur({ dis: renk, ic: renk, r: kart });
+    // Halka köşelerden çıkarken pencere perdenin yerini devralır: arada boş, siyah bir an kalmaz.
+    const devir = Math.round(PENCERE.ac * 0.55);
+    const buyume = perde.animate(pencereKareleri(p, kart, kartYaricap, w, koseYaricapi(pencere)),
+      { duration: PENCERE.ac, easing: p.egri, fill: 'forwards' }).finished;
+    const sonme = perde.animate([{ opacity: 1 }, { opacity: 0 }],
+      { delay: devir, duration: PENCERE.icerik, easing: 'ease-out', fill: 'forwards' }).finished;
+    const gelis = pencere.animate([{ opacity: 0, transform: 'scale(.975)' }, { opacity: 1, offset: 0.25 }, { opacity: 1, transform: 'none' }],
+      { delay: devir, duration: PENCERE.icerik, easing: CIKIS, fill: 'backwards' }).finished;
+    pencere.style.opacity = '';
+    await Promise.all([buyume, sonme, gelis]);
+    return yeni;
+  } finally {
+    perde?.remove();
+    bitir();
+  }
+}
+
+/** Pencereden karta geri: örtü kalkar, klasör öne gelir. Dönüş: klasör görünümü. */
+export async function pencereKapat({ eski, hedefBul, renk }) {
+  basla();
+  const { alt, pencere, ortu } = eski;
+  let perde = null;
+  try {
+    alt.guncelle(eski.klasor); // pencerede yapılan değişiklik kartta hemen görünsün
+    if (!azHareket()) {
+      const p = profil();
+      const kart = hedefBul(alt);
+      const ortuGit = () => ortu.animate([{ opacity: 1 }, { opacity: 0 }], { duration: PENCERE.kapat, easing: p.egri, fill: 'forwards' });
+      if (dar()) {
+        ortuGit();
+        arkayaAl(alt, false);
+        await pencere.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }],
+          { duration: 280, easing: GIRIS, fill: 'forwards' }).finished;
+      } else {
+        const kareler = pencereKareleri(p, olceksizKutu(kart), koseYaricapi(kart), pencere.getBoundingClientRect(), koseYaricapi(pencere)).reverse();
+        if (!p.duzPerde) kareler[0]['--c'] = `${parseInt(kareler[0]['--c'], 10) - 34}%`; // halka daha baştan köşelerde: pencerenin kenarı kaybolmaz
+        perde = perdeKur({ dis: renk, ic: renk, r: pencere.getBoundingClientRect() });
+        Object.entries(kareler[0]).forEach(([ad, deger]) => (ad === 'clipPath' ? perde.style.clipPath = deger : perde.style.setProperty(ad, deger)));
+        await perde.animate([{ opacity: 0 }, { opacity: 1 }], { duration: PENCERE.sol, easing: GIRIS }).finished;
+        pencere.style.visibility = 'hidden';
+        ortuGit();
+        arkayaAl(alt, false);
+        await perde.animate(kareler, { duration: PENCERE.kapat, easing: p.egri, fill: 'forwards' }).finished;
+        const sonen = perde;
+        perde = null;
+        sonen.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: CIKIS, fill: 'forwards' })
+          .finished.finally(() => sonen.remove());
+      }
+    }
+    arkayaAl(alt, false);
+    eski.el.remove();
+    eski.yik();
+    alt.guncelle(eski.klasor); // yik boş kalan notu bırakır: sayı doğru olsun
+    return alt;
+  } finally {
+    perde?.remove();
+    bitir();
+  }
+}
+
+/** Aynı klasörün bir penceresinden ötekine (bağlantı, arama): klasör ve örtü yerinde, pencereler yer değiştirir. */
+export async function pencereDegis({ sahne, eski, yeniHazir }) {
+  basla();
+  try {
+    const yeni = await yeniHazir;
+    if (!azHareket()) {
+      await eski.pencere.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.985)' }],
+        { duration: 180, easing: GIRIS, fill: 'forwards' }).finished;
+    }
+    eski.el.remove();
+    eski.yik();
+    sahne.append(yeni.el);
+    yeni.eklendi?.();
+    if (!azHareket()) {
+      await yeni.pencere.animate([{ opacity: 0, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }],
+        { duration: 280, easing: CIKIS }).finished;
+    }
+    return yeni;
+  } finally {
+    bitir();
+  }
+}
+
 /** İlk açılış: siyahtan beliriş. */
 export async function belir({ sahne, yeniHazir }) {
   const yeni = await yeniHazir;
-  sahne.append(yeni.el);
-  yeni.eklendi?.();
+  sahneyeKoy(sahne, yeni);
   if (!azHareket()) {
     await yeni.el.animate([{ opacity: 0, transform: 'scale(1.02)' }, { opacity: 1, transform: 'scale(1)' }],
       { duration: profil().belirme, easing: profil().cikis }).finished;

@@ -213,13 +213,17 @@ export function coz(metin, baglam, simdi = new Date()) {
   if (/^(guncellemeleri kontrol et|guncelleme var mi|sistem guncellemesi var mi)$/.test(n)) {
     return { tur: 'guncelle_kontrol' };
   }
-  if (/\b(ana ekran|ana sayfa|baslangic)\w*/.test(n) && /\b(don|git|gec|ac|goster|gel)\w*/.test(n)) return { tur: 'ana' };
+  // "Firefox'ta YouTube ana ekrana gel" tarayıcının ana sayfasıdır, uygulamanın değil (modele bırak)
+  if (/\b(ana ekran|ana sayfa|baslangic)\w*/.test(n) && /\b(don|git|gec|ac|goster|gel)\w*/.test(n)
+    && !/\b(firefox|chrome|youtube|google|tarayici|sekme|site|gmail|whatsapp)\w*/.test(n)) return { tur: 'ana' };
   if (/\btakvim/.test(n) && ACMA.test(n)) return { tur: 'takvim' };
   if (/^(simdi|simdi kipi|siradaki ne|sirada ne var|ne calisayim|ne calismaliyim|ne calisalim)$/.test(n)) return { tur: 'simdi' };
 
   // ---- hızlı tek adımlı masaüstü uygulama açma (<150 ms, sıfır LLM): "Cisco Packet Tracer'ı aç", "Firefox'u aç", "Obsidian'ı aç"
   const cokAdimli = /\b(ve|sonra|kapat|indir|ozet|ekle|yaz|sil|kur|tikla|islem)\w*\b/.test(n);
-  if (!cokAdimli && /\b(ac|baslat|calistir)\w*\b/.test(n)) {
+  // "Firefox'ta yeni gizli sekme aç" uygulamayı açma isteği değildir (sunucu ayrıştırıcısı ya da model yapar)
+  const tarayiciIci = /\b(sekme|gizli|pencere|site|sayfa|video)\w*/.test(n);
+  if (!cokAdimli && !tarayiciIci && /\b(ac|baslat|calistir)\w*\b/.test(n)) {
     const uygHarita = [
       ['Cisco Packet Tracer', /\b(cisco\s+)?packet\s*tracer\w*\b/],
       ['MATLAB', /\bmatlab\w*\b/],
@@ -355,6 +359,7 @@ export function coz(metin, baglam, simdi = new Date()) {
     return bolumAdi ? { tur: 'ac', hedef: mevcutKlasor, bolum: bolumAdi } : null;
   }
   const kelime = n.split(' ').length;
+  if (kelime > 14) return null; // uzun tarif içinde geçen kart adı gezinme değildir: "… kartının konu listesini hazırla …"
   if (!ACMA.test(u) && kelime > 4) return null; // açma fiili yok ve uzun cümle: gezinme değil, modele bırak
   if (h.durum === 'belirsiz') return { tur: 'ac', hedef: null, belirsiz: h.adaylar, bolum: null };
   const bolum = h.aday.tur === 'klasor' ? (BOLUMLER.find(([, re]) => re.test(n.replace(sade(h.aday.ad), ' '))) || [null])[0] : null;
@@ -362,8 +367,12 @@ export function coz(metin, baglam, simdi = new Date()) {
 }
 
 /** Uyandırma sözü: "Masa", "Hey masa, …", "Dijital masa, …" → kalan komut metni; yoksa null. */
-export const UYANDIRMA = /^\s*(?:hey|hay|ey|hei|dijital)?\s*(?:masa|masam|massa|mesa|maşa|maza|mısa|mas)\b[\s,.!?:;-]*(.*)$/i;
+export const UYANDIRMA = /^\s*(?:hey|hay|ey|hei|dijital)?\s*(?:atlas|atlaz|adlas|masa|masam|massa|mesa|maşa|maza|mısa|mas)(?![a-zçğıöşü])[\s,.!?:;-]*(.*)$/i;
+/** "Masa üstünü göster" (tanıyıcı ayrı yazabilir): uyandırma sözü masaüstünün "masa"sını yutmasın. */
+const MASAUSTU = /^\s*(?:hey|hay|ey|hei|dijital)?\s*masa\s+([üu])(st[üu].*)$/i;
 export const uyandirmaCoz = (metin) => {
+  const m = String(metin || '').match(MASAUSTU);
+  if (m) return `masa${m[1].toLowerCase()}${m[2].trim()}`;
   const e = String(metin || '').match(UYANDIRMA);
   return e ? e[1].trim() : null;
 };
@@ -421,4 +430,111 @@ export function ilgiliMi(metin, baglam, { aktifSohbet = false, siriKipi = false 
   if (UYGULAMA_ALAKA.test(n)) return 'islem';
   if (aktifSohbet && (TAKIP_ALAKA.test(n) || String(metin).trim().endsWith('?'))) return 'islem';
   return 'yoksay';
+}
+
+// ------------------------------------------------- kullanıcı hızlı komutları (web/hizli_komutlar.json)
+// Kalıp → niyet eşlemesi; LLM'siz <200 ms yolunun düzenlenebilir uzantısı (docs/ajan-mimarisi.md, A1).
+// Yerleşik kurallar (coz) önceliklidir; JSON yalnız onların çözemediği metne bakar. Niyet yalnız yurut.js'in
+// tanıdığı türlerden olabilir; "hizli" türü sunucunun hizli_islem listesine gider (sunucu ayrıca denetler).
+
+export const HIZLI_TURLER = new Set(['ana', 'takvim', 'simdi', 'sinavlar', 'guncelle_kontrol', 'ara', 'uygulama_ac', 'web_ara', 'ac', 'odak', 'hizli']);
+const TUTUCU = /\{([a-z_]+)\}/g;
+const kacis = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Bir kalıbı ("{grup} grubunu aç") sadeUz metinde çalışan, tutucuları yakalayan düzenli ifadeye çevirir. */
+export function kalipDerle(kalip) {
+  const adlar = [];
+  let govde = '';
+  let son = 0;
+  for (const m of String(kalip).matchAll(TUTUCU)) {
+    const duz = sade(kalip.slice(son, m.index));
+    if (duz) govde += `${duz.split(' ').map(kacis).join('\\s+')}\\s*`;
+    govde += '(.+?)\\s*';
+    adlar.push(m[1]);
+    son = m.index + m[0].length;
+  }
+  const kuyruk = sade(kalip.slice(son));
+  if (kuyruk) govde += kuyruk.split(' ').map(kacis).join('\\s+');
+  if (!govde) return null;
+  return { re: new RegExp(`^\\s*${govde}\\s*$`, 'd'), adlar };
+}
+
+/** JSON verisini doğrular ve derler → {komutlar, hatalar}. Bozuk kayıt atlanır, geri kalanı çalışır. */
+export function hizliKomutDerle(veri) {
+  const komutlar = [];
+  const hatalar = [];
+  const liste = veri && Array.isArray(veri.komutlar) ? veri.komutlar : null;
+  if (!liste) return { komutlar, hatalar: ['"komutlar" listesi yok'] };
+  liste.forEach((k, i) => {
+    const ad = (k && k.ad) || `#${i + 1}`;
+    const kaliplar = k && (Array.isArray(k.kalip) ? k.kalip : [k.kalip]).filter((x) => typeof x === 'string' && x.trim());
+    if (!kaliplar || !kaliplar.length) { hatalar.push(`${ad}: kalıp yok`); return; }
+    if (!k.niyet || typeof k.niyet !== 'object' || !HIZLI_TURLER.has(k.niyet.tur)) {
+      hatalar.push(`${ad}: niyet.tur izinli değil (${k.niyet && k.niyet.tur})`);
+      return;
+    }
+    const derli = kaliplar.map(kalipDerle).filter(Boolean);
+    if (!derli.length) { hatalar.push(`${ad}: kalıp boş`); return; }
+    komutlar.push({ ad, derli, niyet: k.niyet, esles: (k.esles && typeof k.esles === 'object') ? k.esles : {} });
+  });
+  return { komutlar, hatalar };
+}
+
+function yerlestir(deger, yakalanan) {
+  if (typeof deger === 'string') {
+    const tek = deger.match(/^\{([a-z_]+)\}$/);
+    if (tek && tek[1] in yakalanan) return yakalanan[tek[1]]; // nesne (eşlenmiş hedef) olduğu gibi geçer
+    return deger.replace(TUTUCU, (_, a) => (a in yakalanan ? String(yakalanan[a]) : ''));
+  }
+  if (Array.isArray(deger)) return deger.map((d) => yerlestir(d, yakalanan));
+  if (deger && typeof deger === 'object') return Object.fromEntries(Object.entries(deger).map(([a, d]) => [a, yerlestir(d, yakalanan)]));
+  return deger;
+}
+
+/** Metni derlenmiş kullanıcı komutlarıyla eşler → niyet ya da null (modele bırak). */
+export function hizliKomutCoz(metin, komutlar, baglam) {
+  const m = String(metin || '').trim();
+  if (!m || !komutlar || !komutlar.length) return null;
+  const u = sadeUz(m);
+  const { adaylar = [] } = baglam || {};
+  for (const k of komutlar) {
+    for (const { re, adlar } of k.derli) {
+      const es = re.exec(u);
+      if (!es) continue;
+      const yakalanan = {};
+      let tamam = true;
+      adlar.forEach((ad, i) => {
+        const [bas, son] = es.indices[i + 1];
+        const parca = m.slice(bas, son).replace(/^[\s:,.;'"’-]+|[\s:,.;'"’?!-]+$/g, '').trim();
+        const tur = k.esles[ad];
+        if (tur === 'grup' || tur === 'klasor') {
+          const h = hedefBul(parca, adaylar, tur);
+          if (h.durum !== 'tamam') tamam = false;
+          else yakalanan[ad] = h.aday;
+        } else if (!parca) {
+          tamam = false;
+        } else {
+          yakalanan[ad] = parca;
+        }
+      });
+      if (!tamam) continue;
+      return { ...yerlestir(k.niyet, yakalanan), kaynak: `json:${k.ad}` };
+    }
+  }
+  return null;
+}
+
+let _yuklu = null;
+/** web/hizli_komutlar.json'u bir kez okur (bozuk/eksikse boş liste; hatalar konsola). */
+export function hizliKomutlarYukle(yenile = false) {
+  if (_yuklu && !yenile) return _yuklu;
+  _yuklu = fetch(new URL('../../hizli_komutlar.json', import.meta.url), { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : { komutlar: [] }))
+    .then((veri) => {
+      const sonuc = hizliKomutDerle(veri);
+      if (sonuc.hatalar.length) console.warn('hizli_komutlar.json:', sonuc.hatalar.join(' · '));
+      return sonuc.komutlar;
+    })
+    .catch((h) => { console.warn('hizli_komutlar.json okunamadı:', h.message); return []; });
+  return _yuklu;
 }

@@ -75,11 +75,12 @@ export function tekrarEt(konu) {
 }
 
 /** Sınav / teslim tarihine kalan gün için kısa yazı; geçmişse null. */
-export function sinavYazisi(sinav, uzun = false) {
+export function sinavYazisi(sinav, uzun = false, tur = 'ders') {
   if (!sinav) return null;
   const gun = gunFarki(tarihOku(sinav));
   if (gun < 0) return null;
-  if (gun === 0) return uzun ? 'Sınav bugün' : 'bugün';
-  if (gun === 1) return uzun ? 'Sınav yarın' : 'yarın';
-  return uzun ? `Sınava ${gun} gün` : `${gun} gün`;
+  const [ad, kadar] = tur === 'ders' ? ['Sınav', 'Sınava'] : ['Teslim', 'Teslime']; // proje/kişisel kartta sınav olmaz
+  if (gun === 0) return uzun ? `${ad} bugün` : 'bugün';
+  if (gun === 1) return uzun ? `${ad} yarın` : 'yarın';
+  return uzun ? `${kadar} ${gun} gün` : `${gun} gün`;
 }

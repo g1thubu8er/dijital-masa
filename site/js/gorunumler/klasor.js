@@ -1,4 +1,4 @@
-// Klasör görünümü: beyaz tezgâh, altı panel kartı. Karta tıklanınca panel tam sayfa açılır.
+// Klasör görünümü: beyaz tezgâh, altı panel kartı. Karta tıklanınca panel ortada, tezgâhın üstünde pencerede açılır.
 // Tezgâhın herhangi bir yerine bırakılan dosyalar türüne göre doğru bölüme yüklenir.
 
 import { api } from '../api.js';
@@ -50,7 +50,7 @@ export async function klasorGorunum(klasorId, ctx) {
 
   function ciz() {
     baslik.textContent = klasor.ad;
-    turYazi.textContent = [turAdi(klasor.tur), sinavYazisi(klasor.sinav, true)].filter(Boolean).join(' · ');
+    turYazi.textContent = [turAdi(klasor.tur), sinavYazisi(klasor.sinav, true, klasor.tur)].filter(Boolean).join(' · ');
     sayac.textContent = klasor.konu_toplam
       ? `${klasor.konu_biten}/${klasor.konu_toplam} konu · %${Math.round(ilerleme(klasor.konular) * 100)}`
       : '';
@@ -103,6 +103,8 @@ export async function klasorGorunum(klasorId, ctx) {
       (son || izgara.querySelector('.kart'))?.focus({ preventScroll: true });
     },
     yenile,
+    /** Üstündeki panel penceresi klasörü tazeledi ya da değiştirdi: yeniden okumadan kartlara yansıt. */
+    guncelle: (taze) => { klasor = taze; ciz(); },
     yik: () => birakmaKaldir(),
   };
 }

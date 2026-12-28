@@ -3,6 +3,7 @@
 window.__DM_MASAUSTU__ = true;
 
 import { asistan } from './asistan/cekirdek.js';
+import { isListesi } from './asistan/isler.js';
 import { markdownCiz } from './asistan/md.js';
 import { orbOlustur } from './asistan/orb.js';
 import { sesAyariAc } from './asistan/ses-ayari.js';
@@ -61,17 +62,19 @@ const alan = el('textarea', {
   placeholder: 'Bilgisayarda ya da Masada ne yapayım? (Alt+M)', 'aria-label': 'İstek',
 });
 const gonderDugme = el('button', { class: 'dugme dugme-birincil as-gonder', type: 'submit', text: 'Gönder' });
+const isler = isListesi();
 const form = el('form', { class: 'ma-giris' }, alan, gonderDugme);
 
 const kabuk = el('div', { class: `ma-kabuk ${temaSinifi()}` },
   el('header', { class: 'ma-ust' },
-    el('div', { class: 'ma-marka' }, durumNokta, el('strong', { text: 'Masa Asistan' }), sayac),
+    el('div', { class: 'ma-marka' }, durumNokta, el('strong', { text: 'Atlas' }), sayac),
     el('div', { class: 'ma-ust-sag' }, secici, sesAyariDugme, gunlukDugme, yeniSohbetDugme, temaDugme, masaAcDugme)),
   el('section', { class: 'ma-kure-alan', 'aria-label': 'Sesli asistan' },
     el('div', { class: 'ma-kure-satir' }, uyanDugme, kureDugme, durdurDugme),
     altyazi),
   gunlukKutu,
   akis,
+  isler.el,
   form);
 
 kok.replaceChildren(kabuk);
@@ -171,35 +174,36 @@ function ciz() {
   const mesgul = s.durum !== 'bosta';
   const sesAcik = asistan.tanimaVar();
   const dinlemeAcik = s.arkaDinleme || s.uyanik;
-  orb.durum(s.durum === 'bosta' && dinlemeAcik ? (s.sohbet ? 'sohbet' : 'uyanik') : s.durum);
+  const arkada = s.durum === 'bosta' && s.isler.length > 0; // iş arkada sürüyor, yeni istek alınabilir
+  isler.ciz();
+  orb.durum(arkada ? 'dusunuyor' : s.durum === 'bosta' && dinlemeAcik ? (s.sohbet ? 'sohbet' : 'uyanik') : s.durum);
   durumNokta.classList.toggle('etkin', s.hazir && (dinlemeAcik || mesgul));
   altyazi.textContent = s.altyazi || DURUM_YAZISI[s.durum] || (
     s.arkaDinleme
-      ? 'Sistem servisi arka planda dinliyor · “Masa, …” de'
+      ? 'Sistem servisi arka planda dinliyor · “Atlas, …” de'
       : s.uyanik && sesAcik
-        ? (s.siriKipi ? 'Arka planda dinliyor · “Masa, …” de' : 'Sürekli dinliyor · doğrudan konuş')
+        ? (s.siriKipi ? 'Arka planda dinliyor · “Atlas, …” de' : 'Sürekli dinliyor · doğrudan konuş')
         : 'Dokun ya da yaz'
   );
-  durdurDugme.hidden = !mesgul;
+  durdurDugme.hidden = !mesgul && !arkada;
+  durdurDugme.title = arkada && s.isler.length > 1 ? 'Bütün işleri durdur' : 'Durdur';
+  durdurDugme.setAttribute('aria-label', durdurDugme.title);
   uyanDugme.hidden = mesgul || !sesAcik || s.arkaDinleme;
   uyanDugme.setAttribute('aria-pressed', String(s.uyanik));
   uyanDugme.classList.toggle('as-yan-acik', s.uyanik);
   uyanDugme.title = s.uyanik ? 'Sürekli dinleme açık (kapatmak için dokun)' : 'Sürekli dinleme kapalı (açmak için dokun)';
   sesAyariDugme.classList.toggle('as-yan-acik', Boolean(s.sesProfili?.etkin));
   secici.value = s.model;
-  yeniSohbetDugme.disabled = Boolean(s.isId) || !s.mesajlar.length;
+  yeniSohbetDugme.disabled = s.isler.length > 0 || !s.mesajlar.length;
   sayac.textContent = s.kalan === null ? '' : `${s.kalan}`;
   sayac.title = s.kalan === null ? '' : `Bugün ${s.kalan} iş kaldı`;
   alan.disabled = !s.hazir || s.durum === 'dusunuyor' || s.durum === 'dinliyor';
   gonderDugme.disabled = !s.hazir;
-  gonderDugme.textContent = s.isId ? 'Durdur' : 'Gönder';
-  gonderDugme.classList.toggle('dugme-birincil', !s.isId);
   akisiCiz();
 }
 
 form.addEventListener('submit', (o) => {
   o.preventDefault();
-  if (s.isId) { asistan.durdur(); return; }
   const metin = alan.value.trim();
   if (!metin) return;
   alan.value = '';

@@ -170,6 +170,10 @@ body.geciste .gorunum {
     color var(--sure-kisa);
 }
 
+.dugme[hidden] {
+  display: none; /* kendi display değeri hidden'ı ezmesin */
+}
+
 .dugme:hover {
   border-color: var(--murekkep);
 }
@@ -296,6 +300,12 @@ body.geciste .gorunum {
   transition: border-color var(--sure-kisa);
 }
 
+/* çok satırlı girdi: tek satırlık yükseklik/iç boşluk metni üst kenara yapıştırır (sınıf kuralları ezebilir) */
+textarea.girdi {
+  padding-block: 10px;
+  line-height: 1.5;
+}
+
 .girdi::placeholder {
   color: var(--soluk);
 }
@@ -317,6 +327,7 @@ dialog.pencere {
   padding: var(--b6);
   border: 1px solid var(--cizgi-guclu);
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* bölünmeyen satır pencereyi yana taşırmasın */
   gap: var(--b5);
 }
 
@@ -426,6 +437,19 @@ dialog.pencere[open] {
   initial-value: 0%;
 }
 
+/* panel penceresi açılırken halkanın ortası karttan ekranın ortasına kayar (gecis.js pencereAc) */
+@property --perde-x {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+
+@property --perde-y {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+
 .perde {
   position: fixed;
   inset: 0;
@@ -435,7 +459,7 @@ dialog.pencere[open] {
      uzanan gri bir halka oluşur. İki seviye aynı renkteyse (tek tema) halka
      ortadaki --bant grisine yükselip geri iner. */
   background: radial-gradient(
-    circle farthest-corner at var(--x, 50%) var(--y, 50%),
+    circle farthest-corner at var(--perde-x) var(--perde-y),
     var(--ic) 0%,
     var(--ic) calc(var(--c) - 42%),
     var(--bant, #8c8c8c) calc(var(--c) - 21%),

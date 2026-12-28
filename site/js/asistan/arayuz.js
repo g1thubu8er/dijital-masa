@@ -4,6 +4,7 @@
 import { bildir, el, hataBildir, ikon, ikonDugme } from '../ortak.js';
 import { uzakMi } from '../uzak.js';
 import { asistan } from './cekirdek.js';
+import { isListesi } from './isler.js';
 import { markdownCiz } from './md.js';
 import { orbOlustur } from './orb.js';
 import { sesAyariAc } from './ses-ayari.js';
@@ -34,7 +35,7 @@ export function asistanArayuzu({ kucuk = false } = {}) {
   const sohbetDugme = ikonDugme('sohbet', 'Sohbet panelini aç', () => asistan.panelDegistir(), { class: 'ikon-dugme as-yan' });
   const durdurDugme = ikonDugme('dur', 'Durdur', () => asistan.durdur(), { class: 'ikon-dugme as-yan as-durdur' });
   // "Masa" deyince uyan: sürekli dinleme (ses tanıma servisine akar); açık/kapalı durumu hatırlanır
-  const uyanDugme = ikonDugme('mikrofon', 'Masa diyerek çağır: kapalı', () => asistan.uyanikDegistir(), { class: 'ikon-dugme as-yan as-uyan', 'aria-pressed': 'false' });
+  const uyanDugme = ikonDugme('mikrofon', 'Atlas diyerek çağır: kapalı', () => asistan.uyanikDegistir(), { class: 'ikon-dugme as-yan as-uyan', 'aria-pressed': 'false' });
   const anaAyarDugme = ikonDugme('ayar', 'Asistan genel ayarları (ses, yankı/müzik iptali, ses kilidi)', () => sesAyariAc(), { class: 'ikon-dugme as-yan' });
   const sahne = el('section', { class: kucuk ? 'as-sahne as-sahne-kucuk' : 'as-sahne', 'aria-label': 'Asistan' },
     el('div', { class: 'as-satir' }, sohbetDugme, kureDugme, durdurDugme, uyanDugme, anaAyarDugme), altyazi);
@@ -46,11 +47,12 @@ export function asistanArayuzu({ kucuk = false } = {}) {
     el('option', { value: 'hizli', text: 'Hızlı (Haiku)' }));
   secici.value = s.model;
   secici.addEventListener('change', () => asistan.modelSec(secici.value));
-  const sayac = el('span', { class: 'mono soluk as-sayac' });
+  const sayac = el('span', { class: 'mono soluk as-sayac', title: 'Bugün kalan iş hakkı' });
   const akis = el('div', { class: 'as-akis', role: 'log', 'aria-live': 'polite', 'aria-label': 'Konuşma' });
   const gunlukKutu = el('section', { class: 'as-gunluk', hidden: true, 'aria-label': 'Asistanın değişiklikleri' });
   const alan = el('textarea', { class: 'girdi as-alan', rows: 1, maxlength: 4000, placeholder: 'Yaz ya da küreye dokunup konuş (Alt+M)', 'aria-label': 'İstek' });
   const gonderDugme = el('button', { class: 'dugme dugme-birincil as-gonder', type: 'submit', text: 'Gönder' });
+  const isler = isListesi();
   const form = el('form', { class: 'as-giris' }, alan, gonderDugme);
   const yeniSohbetDugme = ikonDugme('sil', 'Sohbeti temizle (yeni sohbet)', () => { asistan.sohbetiTemizle(); bildir('Yeni sohbet'); });
   const sesAyariDugme = ikonDugme('ayar', 'Asistan genel ayarları', () => sesAyariAc());
@@ -60,7 +62,7 @@ export function asistanArayuzu({ kucuk = false } = {}) {
     el('header', { class: 'as-panel-ust' },
       el('div', { class: 'as-panel-baslik' }, el('strong', { text: 'Asistan' }), sayac),
       el('div', { class: 'as-panel-sag' }, secici, sesAyariDugme, gunlukDugme, yeniSohbetDugme, kapatDugme)),
-    gunlukKutu, akis, form);
+    gunlukKutu, akis, isler.el, form);
 
   const elemanlar = new WeakMap(); // mesaj -> {surum, el}: değişmeyen kart yeniden kurulmaz (tıklama kaybolmasın)
   async function geriAl(m) {
@@ -133,18 +135,21 @@ export function asistanArayuzu({ kucuk = false } = {}) {
   let acikGoruldu = false;
   function ciz() {
     const dinlemeAcik = s.arkaDinleme || s.uyanik;
-    orb.durum(s.durum === 'bosta' && dinlemeAcik ? (s.sohbet ? 'sohbet' : 'uyanik') : s.durum);
+    const arkada = s.durum === 'bosta' && s.isler.length > 0; // iş arkada sürüyor, yeni istek alınabilir
+    orb.durum(arkada ? 'dusunuyor' : s.durum === 'bosta' && dinlemeAcik ? (s.sohbet ? 'sohbet' : 'uyanik') : s.durum);
     const mesgul = s.durum !== 'bosta';
+    isler.ciz();
     const sesAcik = asistan.tanimaVar();
     altyazi.textContent = s.altyazi || DURUM_YAZISI[s.durum] || (
       s.arkaDinleme ? 'Sistem servisi arka planda dinliyor' : (sesAcik ? 'Doğrudan konuş' : 'Dokun ve yaz')
     );
     sahne.dataset.durum = s.durum === 'bosta' && dinlemeAcik ? 'sohbet' : s.durum;
-    durdurDugme.hidden = !mesgul;
-    durdurDugme.title = 'Durdur';
+    durdurDugme.hidden = !mesgul && !arkada;
+    durdurDugme.title = arkada && s.isler.length > 1 ? 'Bütün işleri durdur' : 'Durdur';
+    durdurDugme.setAttribute('aria-label', durdurDugme.title);
     uyanDugme.hidden = mesgul || !sesAcik || s.arkaDinleme;
     uyanDugme.setAttribute('aria-pressed', String(s.uyanik));
-    uyanDugme.title = s.uyanik ? 'Sürekli akıllı dinleme: açık (Masa demeden konuş; kapatmak için dokun)' : 'Sürekli akıllı dinleme: kapalı (açmak için dokun)';
+    uyanDugme.title = s.uyanik ? 'Sürekli akıllı dinleme: açık (Atlas demeden konuş; kapatmak için dokun)' : 'Sürekli akıllı dinleme: kapalı (açmak için dokun)';
     uyanDugme.setAttribute('aria-label', uyanDugme.title);
     uyanDugme.classList.toggle('as-yan-acik', s.uyanik);
     sesAyariDugme.classList.toggle('as-yan-acik', Boolean(s.sesProfili?.etkin));
@@ -155,12 +160,10 @@ export function asistanArayuzu({ kucuk = false } = {}) {
     sohbetDugme.classList.toggle('as-yan-acik', s.panelAcik);
     panel.hidden = !s.panelAcik;
     secici.value = s.model;
-    yeniSohbetDugme.disabled = Boolean(s.isId) || !s.mesajlar.length;
-    sayac.textContent = s.durum === 'dusunuyor' && s.altyazi ? s.altyazi : (s.kalan === null ? '' : `${s.kalan} iş kaldı`);
+    yeniSohbetDugme.disabled = s.isler.length > 0 || !s.mesajlar.length;
+    sayac.textContent = s.isler.length ? '' : (s.kalan === null ? '' : `${s.kalan} iş`);
     alan.disabled = !s.hazir || s.durum === 'dusunuyor' || s.durum === 'dinliyor';
     gonderDugme.disabled = !s.hazir;
-    gonderDugme.textContent = s.isId ? 'Durdur' : 'Gönder';
-    gonderDugme.classList.toggle('dugme-birincil', !s.isId);
     if (s.panelAcik) {
       akisiCiz();
       if (!acikGoruldu) { acikGoruldu = true; akis.scrollTop = akis.scrollHeight; }
@@ -195,7 +198,6 @@ export function asistanArayuzu({ kucuk = false } = {}) {
   // ----------------------------------------------------------------- olaylar
   form.addEventListener('submit', (olay) => {
     olay.preventDefault();
-    if (s.isId) { asistan.durdur(); return; }
     const metin = alan.value.trim();
     if (!metin) return;
     alan.value = '';

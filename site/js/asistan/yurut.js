@@ -23,11 +23,11 @@ export async function yurut(niyet, araclar) {
   switch (niyet.tur) {
     case 'ana':
       git('#/');
-      await soyle(SOZ.ana);
+      // sessiz tamamlandı: eylemin ardından anlatma yok (kullanıcı isteği)
       return { ozet: 'Ana ekran açıldı' };
     case 'takvim':
       git('#/takvim');
-      await soyle(SOZ.takvim);
+      // sessiz tamamlandı: eylemin ardından anlatma yok (kullanıcı isteği)
       return { ozet: 'Takvim açıldı' };
     case 'geri':
       history.back();
@@ -44,25 +44,32 @@ export async function yurut(niyet, araclar) {
     }
     case 'sinavlar': {
       const veri = await api.sinavPlani();
-      const liste = (veri.sinavlar || []).slice(0, 3);
+      const liste = (veri.sinavlar || []).filter((s) => !s.tur || s.tur === 'ders').slice(0, 3); // proje/kişisel tarihleri teslimdir
       if (!liste.length) {
         await soyle('Yaklaşan kayıtlı bir sınav yok.');
         return { ozet: 'Yaklaşan sınav yok' };
       }
-      const parcalar = liste.map((s) => `${s.ad} ${s.kalan_gun === 0 ? 'bugün' : `${s.kalan_gun} gün sonra`}`);
+      const parcalar = liste.map((s) => `${s.ad} ${s.gun === 0 ? 'bugün' : `${s.gun} gün sonra`}`);
       const yanit = `${parcalar.join(', ')}.`;
       await soyle(yanit);
       return { ozet: `Sınavlar · ${parcalar.join(' · ')}` };
     }
     case 'uygulama_ac': {
       const r = await api.asistanHizli({ islem: 'uygulama_ac', ad: niyet.ad });
-      await soyle(r.soz);
+      // sessiz tamamlandı: eylemin ardından anlatma yok (kullanıcı isteği)
       return { ozet: r.ozet };
     }
     case 'web_ara': {
       const r = await api.asistanHizli({ islem: 'web_ara', motor: niyet.motor, sorgu: niyet.sorgu });
-      await soyle(r.soz);
+      // sessiz tamamlandı: eylemin ardından anlatma yok (kullanıcı isteği)
       return { ozet: r.ozet };
+    }
+    case 'hizli': {
+      // hizli_komutlar.json'dan gelen doğrudan sunucu işlemi (islem listesini sunucu denetler)
+      const { tur, kaynak, ...veri } = niyet;
+      const r = await api.asistanHizli(veri);
+      if (r.soz && niyet.sesli !== false) await soyle(r.soz);
+      return { ozet: r.ozet || 'Tamam' };
     }
     case 'guncelle_kontrol': {
       const r = await api.asistanHizli({ islem: 'guncelle_kontrol' });
@@ -71,24 +78,24 @@ export async function yurut(niyet, araclar) {
     }
     case 'simdi':
       window.dispatchEvent(new Event('dm:simdi'));
-      await soyle('Şimdi kipini açtım.');
+      // sessiz tamamlandı: eylemin ardından anlatma yok (kullanıcı isteği)
       return { ozet: 'Şimdi kipi açıldı' };
     case 'ara':
       window.dispatchEvent(new CustomEvent('dm:ara', { detail: niyet.sorgu || '' }));
-      await soyle(niyet.sorgu ? `${niyet.sorgu} aranıyor.` : 'Arama açık.');
+      // sessiz tamamlandı: eylemin ardından anlatma yok (kullanıcı isteği)
       return { ozet: niyet.sorgu ? `Arama · ${niyet.sorgu}` : 'Arama açıldı' };
     case 'odak': {
       const hedef = niyet.hedef || await hedefIste(niyet, araclar);
       if (!hedef) return null;
       window.dispatchEvent(new CustomEvent('dm:odak', { detail: { klasor: hedef.id, dakika: niyet.dakika } }));
-      await soyle(`${hedef.ad} için odak başladı.`);
+      // sessiz tamamlandı: eylemin ardından anlatma yok (kullanıcı isteği)
       return { ozet: `Odak başlatıldı · ${hedef.ad}${niyet.dakika ? ` (${niyet.dakika} dk)` : ''}` };
     }
     case 'ac': {
       const hedef = await hedefIste(niyet, araclar);
       if (!hedef) return null;
       git(hedef.tur === 'grup' ? `#/g/${hedef.id}` : klasorAdresi(hedef, niyet.bolum));
-      await soyle(`${hedef.ad}.`);
+      // sessiz tamamlandı: eylemin ardından anlatma yok (kullanıcı isteği)
       return { ozet: `${hedef.tur === 'grup' ? 'Grup' : 'Klasör'} açıldı · ${hedef.ad}${niyet.bolum ? ` · ${niyet.bolum}` : ''}` };
     }
     case 'not':
@@ -144,7 +151,7 @@ async function notYaz(niyet, araclar) {
     },
     sure: 8000,
   });
-  await araclar.soyle(`Notu ${hedef.ad} kartına kaydettim.`);
+  // sessiz tamamlandı: eylemin ardından anlatma yok (kullanıcı isteği)
   return { ozet: `Not eklendi · ${hedef.ad}` };
 }
 
@@ -164,7 +171,7 @@ async function hatirlatmaKur(niyet, araclar) {
     } : undefined,
     sure: 8000,
   });
-  await araclar.soyle(`${etiket} için ${hedef.ad} kartına hatırlatma kurdum.`);
+  // sessiz tamamlandı: eylemin ardından anlatma yok (kullanıcı isteği)
   return { ozet: `Hatırlatma · ${etiket} · ${hedef.ad}` };
 }
 
@@ -174,7 +181,7 @@ async function fotoCek(niyet, araclar) {
   const kamera = await kameraAc(`${hedef.ad} · Görseller`);
   if (!kamera) { // kamera açılamadı (izin/destek yok): dosya seçici/telefon kamerası yedeği
     const yuklenen = await fotografCek(hedef.id);
-    if (yuklenen.length) await araclar.soyle(`Görseli ${hedef.ad} kartına kaydettim.`);
+    // sessiz tamamlandı: görsel kaydı anlatılmaz
     araclar.yenile();
     return yuklenen.length ? { ozet: `Fotoğraf eklendi · ${hedef.ad}` } : null;
   }
@@ -194,6 +201,6 @@ async function fotoCek(niyet, araclar) {
   araclar.yenile();
   if (!yuklenen.length) return { ozet: 'Fotoğraf yüklenemedi' };
   bildir(`Fotoğraf eklendi · ${hedef.ad}`);
-  await araclar.soyle(`Görseli ${hedef.ad} kartına kaydettim.`);
+  // sessiz tamamlandı: eylemin ardından anlatma yok (kullanıcı isteği)
   return { ozet: `Fotoğraf eklendi · ${hedef.ad}` };
 }

@@ -2,18 +2,43 @@
 // Ne çalışacağına karar vermek de dikkat harcar; karar sunucuda (Depo.simdi) verilip hazır gelir.
 
 import { api } from './api.js';
-import { el, hataBildir, ikon, pencereKur } from './ortak.js';
+import { asistan } from './asistan/cekirdek.js';
+import { bildir, el, hataBildir, ikon, pencereKur } from './ortak.js';
 
 const BOS_YAZI = {
   yok: ['Henüz konu yok', 'Bir klasörün Konular panelinde konu ekleyince burada sıradaki konu görünür.'],
   bitti: ['Bütün konular tamam', 'Açık konu kalmadı. Tekrar bekleyen varsa klasörlerin Tekrar panelinden bak.'],
 };
 
+/** Bugünün işleri tek bakışta: hatırlatma, görev ve tekrar satırları (boşsa null). */
+export function bugunSatirlari(b) {
+  if (!b) return [];
+  return [
+    ...b.hatirlatma.map((h) => ({ sol: String(h.zaman || '').slice(11, 16).replace(':', '.'), metin: h.metin, klasor: h.kid, panel: 'hatirlatma' })),
+    ...b.gorev.map((g) => ({ sol: 'görev', metin: g.metin })),
+    ...(b.tekrar.length ? [{
+      sol: 'tekrar',
+      metin: b.tekrar.length === 1 ? b.tekrar[0].konu : `${b.tekrar.length} konunun tekrar vakti geldi`,
+      klasor: b.tekrar[0].kid,
+      panel: 'konular',
+    }] : []),
+  ];
+}
+
+/** Konusu boş dersin konu listesini asistana hazırlatan istek (uydurma yerine önce klasördeki belgeler). */
+export function konuIstegi(s) {
+  return `"${s.ad}" kartının konu listesi boş ve sınavı ${s.sinav} tarihinde (${s.gun} gün kaldı). Konu listesini hazırla: `
+    + 'önce kartın içindeki PDF, dosya ve notlara bak; ders planı ya da içindekiler varsa konuları oradan çıkar. '
+    + 'Belge yoksa bu dersin yaygın müfredatından 8-14 başlıklık bir taslak yap. Konuları çalışma sırasıyla ekle, başka karta dokunma. '
+    + 'Bitince hangi kaynaktan çıkardığını, taslaksa taslak olduğunu tek cümleyle söyle.';
+}
+
 /** Sınava kalan gün: "18 gün", "yarın", "bugün" (sınavı olmayan klasör için boş). */
-export function gunYazisi(gun) {
+export function gunYazisi(gun, tur = 'ders') {
   if (gun === null || gun === undefined) return '';
-  if (gun === 0) return 'sınav bugün';
-  if (gun === 1) return 'sınav yarın';
+  const ad = tur === 'ders' ? 'sınav' : 'teslim';
+  if (gun === 0) return `${ad} bugün`;
+  if (gun === 1) return `${ad} yarın`;
   return `${gun} gün`;
 }
 
@@ -30,8 +55,9 @@ export async function simdiAc(ctx) {
   if (document.querySelector('dialog.simdi[open]')) return; // kapanış animasyonundaki eski pencere engellemesin
   let veri;
   let plan = null;
+  let ozet = null;
   try {
-    [veri, plan] = await Promise.all([api.simdi(), api.sinavPlani().catch(() => null)]);
+    [veri, plan, ozet] = await Promise.all([api.simdi(), api.sinavPlani().catch(() => null), api.brifing().catch(() => null)]);
   } catch (h) {
     hataBildir(h);
     return;
@@ -55,16 +81,29 @@ export async function simdiAc(ctx) {
       el('p', { class: 'simdi-ipucu mono', text: veri.konu.durum === 'yarim' ? 'Yarım kalan konu' : 'Sıradaki konu' }));
   }
 
+  // Günün özeti: bugünün hatırlatmaları, görevleri ve tekrarları
+  const bugunler = bugunSatirlari(ozet);
+  if (bugunler.length) {
+    icerik.push(el('div', { class: 'simdi-plan' },
+      el('span', { class: 'simdi-etiket mono', text: 'Bugün' }),
+      el('ul', { class: 'simdi-plan-liste' }, ...bugunler.map((b) => el('li', {},
+        el(b.klasor ? 'button' : 'div', {
+          class: 'simdi-plan-satir', ...(b.klasor ? { type: 'button', on: { click: () => { pencere?.close(); ctx.git({ seviye: 2, klasor: b.klasor, panel: b.panel }); } } } : {}),
+        },
+        el('span', { class: 'simdi-plan-ad', text: b.metin }),
+        el('span', { class: 'mono soluk simdi-plan-bilgi', text: b.sol })))))));
+  }
+
   // Sınav haftası dengeleyicisi: yaklaşan sınavlar varsa kalan konu ve günlük hedefi göster
   const sinavlar = (plan?.sinavlar || []).slice(0, 8);
   if (sinavlar.length) {
     const baslikMetin = plan.gunluk_toplam > 0
-      ? `Yaklaşan sınavlar · günde ~${plan.gunluk_toplam} konu`
-      : `Yaklaşan sınavlar (${sinavlar.length})`;
+      ? `Sınav ve teslimler · günde ~${plan.gunluk_toplam} konu`
+      : `Sınav ve teslimler (${sinavlar.length})`;
     icerik.push(el('div', { class: 'simdi-plan' },
       el('span', { class: 'simdi-etiket mono', text: baslikMetin }),
       el('ul', { class: 'simdi-plan-liste' },
-        ...sinavlar.map((s) => el('li', {},
+        ...sinavlar.map((s) => el('li', { class: 'simdi-plan-oge' },
           el('button', {
             class: 'simdi-plan-satir', type: 'button',
             on: {
@@ -79,9 +118,21 @@ export async function simdiAc(ctx) {
           el('span', {
             class: 'mono soluk simdi-plan-bilgi',
             text: s.kalan > 0
-              ? `${gunYazisi(s.gun)} · ${s.kalan} kalan (${s.gunluk_hedef}/gün)`
-              : `${gunYazisi(s.gun)} · ${s.konu_toplam ? 'tamam' : 'konu ekle'}`,
-          })))))));
+              ? `${gunYazisi(s.gun, s.tur)} · ${s.kalan} kalan (${s.gunluk_hedef}/gün)`
+              : `${gunYazisi(s.gun, s.tur)} · ${s.konu_toplam ? 'tamam' : 'konu yok'}`,
+          })),
+          s.tur === 'ders' && !s.konu_toplam && el('button', {
+            class: 'dugme simdi-hazirla', type: 'button', text: 'Konu hazırlat',
+            title: `${s.ad} konularını asistana çıkarttır`, 'aria-label': `${s.ad} konularını asistana hazırlat`,
+            on: {
+              click: () => {
+                pencere?.close();
+                asistan.panelAc();
+                if (asistan.durum.durum === 'bosta') asistan.yaz(konuIstegi(s), { dogrudan: true });
+                else bildir('Asistan şu an meşgul; işi bitince yeniden dene');
+              },
+            },
+          }))))));
   }
 
   pencere = pencereKur(...icerik, el('div', { class: 'pencere-eylemler' }, kapatDugme, acDugme));

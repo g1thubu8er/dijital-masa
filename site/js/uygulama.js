@@ -1,7 +1,7 @@
 // Giriş noktası: adres çubuğundaki #/... rotasını görünüme çevirir ve geçişi seçer.
 //   #/                 ana ekran
 //   #/k/<id>           klasör tezgâhı
-//   #/k/<id>/<panel>   tam sayfa panel
+//   #/k/<id>/<panel>   panel: klasörün üstünde ortada açılan pencere (klasör görünümü altında durur: gorunum.alt)
 //   #/g/<grup>         grup sayfası (ana ekrandaki grup karesi); grubun içindeki klasör ve paneli
 //   #/g/<grup>/k/<id>[/<panel>]  aynı klasör/panel, bir seviye aşağıda (geri grup sayfasına döner)
 //   #/takvim           aylık takvim
@@ -112,7 +112,19 @@ async function kur(rota) {
   else if (rota.gelen) gorunum = await gelenGorunum(ctx);
   else if (rota.grup && !rota.klasor) gorunum = await grupGorunum(rota.grup, ctx);
   else if (!rota.panel) gorunum = await klasorGorunum(rota.klasor, ctx);
-  else gorunum = await panelGorunum(rota.klasor, rota.panel, ctx);
+  else {
+    // Pencerenin altındaki klasör: açık olan (ya da açık pencerenin altındaki) kullanılır, yoksa kurulur.
+    const altRota = ust(rota);
+    const acik = [aktif, aktif?.alt].find((g) => g && ayni(g.rota, altRota));
+    const alt = acik || await klasorGorunum(rota.klasor, ctx);
+    alt.rota = altRota;
+    try {
+      gorunum = await panelGorunum(rota.klasor, rota.panel, ctx, alt);
+    } catch (hata) {
+      if (!acik) alt.yik?.();
+      throw hata;
+    }
+  }
   gorunum.rota = rota; // klasör ve panel görünümleri grubu bilmez: tam rotayı yönlendirici yazar
   yuzenAyarla(rota.seviye > 0); // ana ekranda büyük küre görünümün içinde; diğerlerinde köşede küçük
   return gorunum;
@@ -145,14 +157,22 @@ async function rotaDegisti() {
   const hedef = rotaCoz(location.hash);
   if (aktif && ayni(aktif.rota, hedef)) return;
   mesgul = true;
-  const yeniHazir = kur(hedef);
+  // Pencere kapanıyorsa altındaki klasör zaten hazır: yeniden kurulmaz.
+  const kapanis = Boolean(aktif?.alt && ayni(hedef, aktif.alt.rota));
+  const yeniHazir = kapanis ? null : kur(hedef);
   try {
     if (!aktif) {
       aktif = await gecis.belir({ sahne, yeniHazir });
     } else {
       const eski = aktif;
       const e = eski.rota;
-      if (hedef.seviye === e.seviye + 1 && ayni(ust(hedef), e)) {
+      if (hedef.panel && ayni(ust(hedef), e)) {
+        aktif = await gecis.pencereAc({ sahne, eski, yeniHazir, kaynak: eski.kaynak(hedef), renk: zeminRengi() });
+      } else if (hedef.panel && eski.alt && ayni(ust(hedef), eski.alt.rota)) {
+        aktif = await gecis.pencereDegis({ sahne, eski, yeniHazir });
+      } else if (eski.alt && ayni(hedef, eski.alt.rota)) {
+        aktif = await gecis.pencereKapat({ eski, hedefBul: (alt) => alt.kaynak(e), renk: zeminRengi() });
+      } else if (hedef.seviye === e.seviye + 1 && ayni(ust(hedef), e)) {
         aktif = await gecis.iceri({
           sahne, eski, yeniHazir, kaynak: eski.kaynak(hedef), dis: zeminRengi(), ic: zeminRengi(),
         });
@@ -304,7 +324,7 @@ document.addEventListener('keydown', (olay) => {
 // Anahtar reddedilirse (cihaz bilgisayardan kaldırıldı) bağlanma ekranına dön.
 window.addEventListener('dm:eslesme-gerek', () => {
   if (document.querySelector('.gorunum.baglan')) return;
-  aktif?.yik?.();
+  if (aktif) gecis.kaldir(aktif);
   aktif = null;
   baglanGoster(sahne);
 });
@@ -358,6 +378,10 @@ if (uzakMi()) {
   olayAkisi.addEventListener('degisti', () => {
     clearTimeout(sseZaman);
     sseZaman = setTimeout(() => { yerindeYenile(); }, 180);
+  });
+  // Sesle/asistanla "şuraya git": uygulama.js'in dm:git dinleyicisi adresi doğrulayıp ekranı açar
+  olayAkisi.addEventListener('git', (olay) => {
+    try { window.dispatchEvent(new CustomEvent('dm:git', { detail: JSON.parse(olay.data).hash })); } catch { /* bozuk veri */ }
   });
   window.addEventListener('beforeunload', () => olayAkisi.close());
 }

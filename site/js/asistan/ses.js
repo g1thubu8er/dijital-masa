@@ -2,6 +2,7 @@
 // gönderir (internet gerekir); okuma cihazda yapılır. Tarayıcıda yoksa asistan yazıyla çalışır.
 
 import { uyandirmaCoz } from './komutlar.js';
+export { evetHayir } from './onay.js';
 import { HEDEF_HZ, onTamponEkle, rmsHesapla, wavOlustur, yenidenOrnekle } from './ses-pcm.js';
 
 const Tanima = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -120,14 +121,6 @@ export function konus(metin, { seviye = () => {}, bitti = () => {} } = {}) {
   u.onerror = son;
   speechSynthesis.speak(u);
   return () => { speechSynthesis.cancel(); son(); };
-}
-
-/** "evet/onayla/tamam" → true; "hayır/reddet/iptal/vazgeç" → false; anlaşılmadıysa null. */
-export function evetHayir(metin) {
-  const m = String(metin || '').toLocaleLowerCase('tr-TR');
-  if (/\b(hayır|hayir|reddet|iptal|vazgeç|vazgec|yapma|olmaz|istemiyorum|dur|yok|olmasın|olmasin)\b/.test(m)) return false;
-  if (/\b(evet|onay|onayla|onaylıyorum|onayliyorum|tamam|olur|yap|sil|devam|kabul|tabi|tabii|aynen|uygula|aç|ac|kapat|başlat|baslat|peki|doğru|dogru)\b/.test(m)) return true;
-  return null;
 }
 
 /**
@@ -353,7 +346,7 @@ export function calTonu(tur = 'uyan') {
  */
 export function kaydetVeCoz({
   cozFn, seviye = () => {}, ara = () => {}, bitti, hata,
-  bekleMs = 20_000, sessizlikMs = 750, azamiMs = 25_000,
+  bekleMs = 20_000, sessizlikMs = 750, azamiMs = 120_000,
 }) {
   let bittiMi = false;
   let iptalMi = false;
@@ -435,7 +428,7 @@ export function kaydetVeCoz({
       }
       parcalar.push(parca);
       if (rms > esik) sonSes = simdi;
-      if (simdi - sonSes >= sessizlikMs || simdi - konusmaBasi >= azamiMs) {
+      if (simdi - sonSes >= bitisMs(sonSes - konusmaBasi, sessizlikMs) || simdi - konusmaBasi >= azamiMs) {
         kaydiBitir();
       }
     });
@@ -453,6 +446,9 @@ export function kaydetVeCoz({
     },
   };
 }
+
+/** Uzun anlatan kişi cümle aralarında daha uzun susar: 5 sn'yi geçen sözde 2 sn beklenir (soz_sonu.py ile aynı kural). */
+export const bitisMs = (konusmaMs, tabanMs) => (konusmaMs >= 5000 ? Math.max(tabanMs, 2000) : tabanMs);
 
 /** Dış ses koruması / mikrofon duyarlılığı ön ayarları (VAD eşik, SNR çarpanı ve en kısa süre). */
 export const DUYARLILIK_AYARLARI = {
@@ -485,7 +481,7 @@ export function surekliDinle({
     let sonSes = 0;
     let konusmaMs = 0;
     let tepeRms = 0;
-    const AZAMI_MS = 20_000;
+    const AZAMI_MS = 60_000;
     const ON_TAMPON_ORNEK = Math.round(HEDEF_HZ * 0.60); // konuşmadan 600 ms öncesi her zaman kayda girer
     const ayar = () => DUYARLILIK_AYARLARI[duyarlilikAl()] || DUYARLILIK_AYARLARI.dengeli;
 
@@ -560,7 +556,7 @@ export function surekliDinle({
         } else {
           seviye(Math.min(0.15, rms * 4));
         }
-        if (simdi - sonSes >= a.sessizlikMs || simdi - baslangic >= AZAMI_MS) {
+        if (simdi - sonSes >= bitisMs(konusmaMs, a.sessizlikMs) || simdi - baslangic >= AZAMI_MS) {
           parcayiCoz();
         }
       });

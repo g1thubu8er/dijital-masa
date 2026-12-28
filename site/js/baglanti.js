@@ -17,7 +17,7 @@ const NOT_OZETI = 48;
 
 /** Notun ilk dolu satırı (listede etiket olarak). */
 function notBasligi(not) {
-  const satir = not.metin.split('\n').map((s) => s.trim()).find(Boolean) || '(boş not)';
+  const satir = not.metin.split('\n').map((s) => s.trim()).find(Boolean) || (not.cizim ? 'El yazısı' : '(boş not)');
   return satir.length > NOT_OZETI ? `${satir.slice(0, NOT_OZETI - 1)}…` : satir;
 }
 
@@ -54,7 +54,7 @@ export function baglantiPenceresi({ klasor: k, konu, ctx, degisti }) {
   const ipucu = el('p', { class: 'soluk baglanti-ipucu' });
 
   const secenekler = (t) => (t === 'not'
-    ? k.notlar.filter((n) => n.metin.trim()).map((n) => ({ deger: n.id, etiket: notBasligi(n) }))
+    ? k.notlar.filter((n) => n.metin.trim() || n.cizim).map((n) => ({ deger: n.id, etiket: notBasligi(n) }))
     : (k.ogeler[t] || []).map((o) => ({ deger: o.ad, etiket: o.ad })));
 
   function turleriDoldur() {

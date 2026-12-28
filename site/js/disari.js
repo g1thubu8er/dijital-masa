@@ -46,11 +46,11 @@ export function klasorMarkdown(k) {
   }
 
   const notlar = [...(k.notlar || []).filter((n) => n.sabit), ...(k.notlar || []).filter((n) => !n.sabit)]
-    .filter((n) => String(n.metin || '').trim());
+    .filter((n) => String(n.metin || '').trim() || n.cizim);
   if (notlar.length) {
     satirlar.push('', '## Notlar');
     for (const n of notlar) {
-      satirlar.push('', String(n.metin).trim(), '', '---');
+      satirlar.push('', String(n.metin || '').trim(), ...(n.cizim ? ['', '_(Kalem yazısı: Dijital Masa’da)_'] : []), '', '---');
     }
     satirlar.pop(); // son ayırıcıyı kaldır
   }
@@ -73,10 +73,14 @@ export function markdownIndir(k) {
 }
 
 /** Klasörü yazdırılabilir / "PDF olarak kaydet" uyumlu siyah-beyaz belge olarak yazdırır (açılır pencere engeline takılmaz). */
-export function klasorYazdir(k) {
+export async function klasorYazdir(k) {
   const konular = k.konular || [];
   const notlar = [...(k.notlar || []).filter((n) => n.sabit), ...(k.notlar || []).filter((n) => !n.sabit)]
-    .filter((n) => String(n.metin || '').trim());
+    .filter((n) => String(n.metin || '').trim() || n.cizim);
+  const { cizimResmi } = await import('./cizim/onizleme.js'); // tarayıcı ister: Markdown üretimi saf kalsın
+  const resimler = new Map(await Promise.all(notlar.filter((n) => n.cizim).map(
+    async (n) => [n.id, await cizimResmi(k.id, n).catch(() => null)],
+  )));
   const konuHtml = konular.length
     ? `<h2>Konular</h2><ul>${konular.map((x) => {
       const d = konuDurum(x);
@@ -85,7 +89,7 @@ export function klasorYazdir(k) {
     }).join('')}</ul>`
     : '';
   const notHtml = notlar.length
-    ? `<h2>Notlar</h2>${notlar.map((n) => `<article class="not"><pre>${htmlKacir(n.metin.trim())}</pre></article>`).join('')}`
+    ? `<h2>Notlar</h2>${notlar.map((n) => `<article class="not"><pre>${htmlKacir(String(n.metin || '').trim())}</pre>${resimler.get(n.id) ? `<img src="${resimler.get(n.id)}" alt="Kalem yazısı">` : ''}</article>`).join('')}`
     : '';
   const belge = `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${htmlKacir(k.ad)} · Dijital Masa</title><style>
     body{font:14px/1.6 system-ui,-apple-system,sans-serif;color:#111;max-width:760px;margin:24px auto;padding:0 16px}
@@ -94,6 +98,7 @@ export function klasorYazdir(k) {
     h2{font-size:16px;margin:22px 0 8px;text-transform:uppercase;letter-spacing:.04em}
     ul{list-style:none;padding:0;margin:0} li{padding:3px 0;border-bottom:1px solid #eee}
     .not{border:1px solid #ddd;padding:12px 14px;margin:10px 0;break-inside:avoid}
+    .not img{display:block;width:100%;margin-top:8px}
     pre{margin:0;white-space:pre-wrap;font:inherit}
   </style></head><body>
     <h1>${htmlKacir(k.ad)}</h1>

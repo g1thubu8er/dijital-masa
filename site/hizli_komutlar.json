@@ -1,0 +1,83 @@
+{
+  "surum": 1,
+  "aciklama": "Modelsiz hızlı komutlar. Kalıptaki {ad} yakalanır; esles ile grup/klasör adına bulanık eşlenir. niyet.tur: ana, takvim, simdi, sinavlar, guncelle_kontrol, ara, uygulama_ac, web_ara, ac, odak, hizli (hizli: sunucunun hizli_islem işlemleri). Yerleşik kurallar önce çalışır; bu dosya yalnız onların çözemediğine bakar. Değişiklikten sonra sayfayı yenile.",
+  "komutlar": [
+    {
+      "ad": "pil",
+      "kalip": [
+        "pil kaç",
+        "pil durumu",
+        "şarj kaç",
+        "şarj ne durumda"
+      ],
+      "niyet": {
+        "tur": "hizli",
+        "islem": "sistem_ayari",
+        "ayar": "pil_durum"
+      }
+    },
+    {
+      "ad": "pencere",
+      "kalip": [
+        "{ad} penceresine geç",
+        "{ad} penceresini öne getir"
+      ],
+      "niyet": {
+        "tur": "hizli",
+        "islem": "pencere_odakla",
+        "ad": "{ad}"
+      }
+    },
+    {
+      "ad": "bugun",
+      "kalip": [
+        "bugün ne çalışayım",
+        "bugün ne yapayım",
+        "plan ne"
+      ],
+      "niyet": {
+        "tur": "simdi"
+      }
+    },
+    {
+      "ad": "masa",
+      "kalip": [
+        "masayı göster",
+        "masaya dön"
+      ],
+      "niyet": {
+        "tur": "ana"
+      }
+    },
+    {
+      "ad": "grup_gir",
+      "kalip": [
+        "{grup} çekmecesine geç",
+        "{grup} bölümüne geç"
+      ],
+      "niyet": {
+        "tur": "ac",
+        "hedef": "{grup}",
+        "bolum": null
+      },
+      "esles": {
+        "grup": "grup"
+      }
+    },
+    {
+      "ad": "klasor_odak",
+      "kalip": [
+        "{klasor} için odaklan",
+        "{klasor} çalışmaya başla"
+      ],
+      "niyet": {
+        "tur": "odak",
+        "hedef": "{klasor}",
+        "dakika": 25
+      },
+      "esles": {
+        "klasor": "klasor"
+      }
+    }
+  ]
+}

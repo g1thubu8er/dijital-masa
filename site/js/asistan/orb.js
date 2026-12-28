@@ -56,7 +56,8 @@ export function orbOlustur({ boyut = 148 } = {}) {
     ctx.clearRect(0, 0, S, S);
 
     // dış ışıma
-    const hale = ctx.createRadialGradient(c, c, R * 0.8, c, c, R * (1.55 + seviye * 0.45));
+    // ışıma tuvalin içinde biter: yarıçap yarı kenarı aşarsa kare kenarla kesilmiş görünür
+    const hale = ctx.createRadialGradient(c, c, R * 0.8, c, c, Math.min(c, R * (1.55 + seviye * 0.45)));
     const hg = acik ? 0 : 255;
     hale.addColorStop(0, `rgba(${hg},${hg},${hg},${(acik ? 0.16 : 0.2) * guc})`);
     hale.addColorStop(1, `rgba(${hg},${hg},${hg},0)`);

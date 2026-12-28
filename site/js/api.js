@@ -225,6 +225,7 @@ window.addEventListener('dm:esitlendi', (olay) => {
 function onbellegiTazele(yol) {
   // yalnız klasör verisi: eşleştirme gibi uçlardan sonra anahtarsız okuma yapılmasın
   if (!onbellekVar() || !(yol.startsWith('/api/klasorler') || yol === '/api/sira' || yol.startsWith('/api/gruplar'))) return;
+  if (yol.includes('/cizim/')) return; // çizim klasör verisini değiştirmez; ardından gelen not listesi tazeler
   const klasor = yol.match(/^\/api\/klasorler\/([0-9a-f]{8})/);
   const yollar = ['/api/klasorler', klasor && `/api/klasorler/${klasor[1]}`].filter(Boolean);
   for (const y of yollar) oku(y, { arka: true }).catch(() => {});
@@ -289,6 +290,10 @@ export const api = {
   detay: (id) => istek('GET', k(id)),
   konular: (id, konular) => istek('PUT', `${k(id)}/konular`, { konular }, { aciklama: 'Konular' }),
   notlar: (id, notlar, ek = {}) => istek('PUT', `${k(id)}/notlar`, { notlar }, { aciklama: 'Notlar', ...ek }),
+  /** Nota kalemle yazılan çizim ({r, boy, kagit, cizgiler}); r istemcinin verdiği sürüm, taban üzerine yazdığı sürüm. */
+  cizim: (id, nid) => istek('GET', `${k(id)}/cizim/${encodeURIComponent(nid)}`),
+  cizimKaydet: (id, nid, r, taban, cizim) => istek('PUT', `${k(id)}/cizim/${encodeURIComponent(nid)}`, { r, taban, cizim },
+    { aciklama: 'Kalem yazısı' }),
   kartTekrar: (id, anahtar, bildi) => istek('POST', `${k(id)}/kartlar`, { anahtar, bildi }, { aciklama: 'Soru kartı' }),
   hatirlatmalar: async (id, hatirlatmalar) => (await istek('PUT', `${k(id)}/hatirlatmalar`, { hatirlatmalar },
     { aciklama: 'Hatırlatmalar', klasor: klasorAdi(id) })).hatirlatmalar,
@@ -332,6 +337,8 @@ export const api = {
   /** "Şimdi" kipi: en yakın sınavın sıradaki konusu ({klasor, konu, sinav, gun} ya da {bos}). */
   simdi: () => istek('GET', '/api/simdi'),
   /** Sınav haftası dengeleyicisi: yaklaşan tüm sınavlar, kalan konu ve günlük hedef. */
+  /** Günün özeti: hatırlatma, görev, tekrar, yaklaşan sınav/teslim, konusu boş dersler. */
+  brifing: () => istek('GET', '/api/brifing'),
   sinavPlani: () => istek('GET', '/api/sinav-plani'),
   /** Çöp (.cop/) listeleme, geri yükleme ve temizleme. */
   copListele: async () => (await istek('GET', '/api/cop')).ogeler,
@@ -357,10 +364,10 @@ export const api = {
   asistanIptal: (id) => istek('POST', `/api/asistan/is/${encodeURIComponent(id)}/iptal`, {}, { kuyruksuz: true }),
   asistanHizli: (veri) => istek('POST', '/api/asistan/hizli', veri, { kuyruksuz: true }),
   /** Ses kaydını yerel Whisper (faster-whisper) ile yüksek doğrulukla Türkçe metne çevirir. */
-  asistanDinle: async (blob) => {
+  asistanDinle: async (blob, { onay = false } = {}) => { // onay: evet/hayır bekleniyor (belirsiz seste de kabul edilir)
     let yanit = null;
     try {
-      yanit = await fetch(`${sunucuKoku()}/api/asistan/dinle`, {
+      yanit = await fetch(`${sunucuKoku()}/api/asistan/dinle${onay ? '?baglam=onay' : ''}`, {
         method: 'POST',
         headers: { ...BASLIK, ...yetkiBasliklari(), 'Content-Type': blob.type || 'audio/webm' },
         body: blob,
@@ -374,6 +381,13 @@ export const api = {
   asistanSesProfili: () => asistanOku('/api/asistan/ses-profili'),
   asistanSesProfiliAyar: (veri) => istek('PUT', '/api/asistan/ses-profili', veri, { kuyruksuz: true }),
   asistanSesProfiliSil: () => istek('DELETE', '/api/asistan/ses-profili', {}, { kuyruksuz: true }),
+  /** Öğrenilen hızlı komutlar ve metinsiz kullanım ölçümü (yalnız bilgisayarda). */
+  asistanOgrenilenler: () => asistanOku('/api/asistan/ogrenilenler'),
+  asistanOgrenilenSil: (id) => istek('DELETE', `/api/asistan/ogrenilenler/${encodeURIComponent(id)}`, {}, { kuyruksuz: true }),
+  /** Konuşma hafızası (yalnız bilgisayarda): kaç konuşma var, hepsini sil. */
+  asistanHatira: () => asistanOku('/api/asistan/hatira'),
+  asistanHatiraTemizle: () => istek('DELETE', '/api/asistan/hatira', {}, { kuyruksuz: true }),
+  asistanOlcum: () => asistanOku('/api/asistan/olcum'),
   asistanAyarlar: () => asistanOku('/api/asistan/ayarlar'),
   asistanAyarlarKaydet: (veri) => istek('PUT', '/api/asistan/ayarlar', veri, { kuyruksuz: true }),
   asistanSesProfiliOrnek: async (blob) => {

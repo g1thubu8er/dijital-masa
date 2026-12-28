@@ -2,8 +2,8 @@
 //   ad, baslik, kat?            kimlik, görünen ad, depo kategorisi (varsa)
 //   sayac(klasor) -> string     kartın sağ üst köşesi
 //   onizleme(klasor) -> Node    tezgâhtaki kartın gövdesi
-//   kur(govde, klasor, ctx)     tam sayfa görünüm; { yik() } döndürür
-//     ctx: { ustSag, yenile(), git(rota) }
+//   kur(govde, klasor, ctx)     pencerenin içi; { yik() } döndürür
+//     ctx: { ustSag, pencere, yenile(), git(rota), yaziKipi(acik), buyutDugmesi() }
 
 import konular from './konular.js';
 import notlar from './notlar.js';

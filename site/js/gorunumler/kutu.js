@@ -18,20 +18,22 @@ function isaretler(o) {
     o.tekrar_bekleyen && `${o.tekrar_bekleyen} tekrar`,
     o.hatirlatma_vadeli && `${o.hatirlatma_vadeli} hatırlatma`,
   ].filter(Boolean).join(' · ');
-  return [sinavYazisi(o.sinav, true), bekleyen].filter(Boolean);
+  return [sinavYazisi(o.sinav, true, o.tur), bekleyen].filter(Boolean);
 }
 
 /** Bir grubun karesi için toplu özet: üyelerin sayıları toplanır, sınav en yakın tarihli olandır. */
 export function ozetGrup(uyeler) {
   const topla = (alan) => uyeler.reduce((t, k) => t + (k[alan] || 0), 0);
-  const yaklasan = uyeler.map((k) => k.sinav).filter((s) => s && gunFarki(tarihOku(s)) >= 0).sort()[0] || null;
+  const yaklasan = uyeler.filter((k) => k.sinav && gunFarki(tarihOku(k.sinav)) >= 0)
+    .sort((a, b) => a.sinav.localeCompare(b.sinav))[0] || null;
   return {
     konu_toplam: topla('konu_toplam'),
     konu_biten: topla('konu_biten'),
     konu_yarim: topla('konu_yarim'),
     tekrar_bekleyen: topla('tekrar_bekleyen'),
     hatirlatma_vadeli: topla('hatirlatma_vadeli'),
-    sinav: yaklasan,
+    sinav: yaklasan?.sinav || null,
+    tur: yaklasan?.tur || 'ders', // tarihin adı: ders "sınav", proje/kişisel "teslim"
   };
 }
 

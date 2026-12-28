@@ -1,0 +1,158 @@
+/* ==========================================================================
+   Kalem yazısı: yazı yüzeyi (js/cizim/yuzey.js) ve not kartındaki görünümü (js/cizim/onizleme.js)
+   ========================================================================== */
+.cizim-yuzey {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: var(--zemin);
+  outline: none;
+  animation: cizim-gir var(--sure-orta) var(--egri-cikis);
+}
+
+@keyframes cizim-gir {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.cizim-arac {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--b2) var(--b3);
+  min-height: 64px;
+  padding: var(--b2) var(--b3);
+  border-bottom: 1px solid var(--cizgi);
+}
+
+.cizim-grup {
+  display: flex;
+  gap: var(--b1);
+}
+
+.cizim-grup + .cizim-grup {
+  padding-left: var(--b3);
+  border-left: 1px solid var(--cizgi);
+}
+
+.cizim-son {
+  display: flex;
+  align-items: center;
+  gap: var(--b2);
+  margin-left: auto;
+}
+
+.cizim-arac .ikon-dugme[aria-pressed="true"] {
+  background: var(--murekkep);
+  color: var(--zemin);
+}
+
+.cizim-arac .ikon-dugme:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.cizim-kalinlik i {
+  width: var(--nokta);
+  height: var(--nokta);
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.cizim-kap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+  scroll-behavior: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cizgi-guclu) transparent;
+}
+
+.cizim-tuval {
+  position: sticky;
+  top: 0;
+  display: block;
+  width: 100%;
+  touch-action: none; /* kalem ve parmak kaydırma/yakınlaştırma başlatmasın: hepsini yuzey.js yorumlar */
+  user-select: none;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='3' fill='%23fff' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") 6 6, crosshair;
+}
+
+.cizim-tuval.silgi {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Ccircle cx='14' cy='14' r='11' fill='none' stroke='%23000' stroke-width='3'/%3E%3Ccircle cx='14' cy='14' r='11' fill='none' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E") 14 14, cell;
+}
+
+/* imleç ışığı yazıyı boğmasın */
+body:has(.cizim-yuzey) .imlec-golgesi {
+  display: none;
+}
+
+/* ------------------------------------------------- not kartındaki görünüm */
+.cizim-onizleme {
+  display: block;
+  width: 100%;
+  padding: 0;
+  aspect-ratio: 1 / var(--oran);
+  overflow: hidden;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.cizim-onizleme canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.not-gorunum:not([hidden]) + .cizim-onizleme {
+  border-top: 1px solid var(--cizgi);
+}
+
+.cizim-onizleme:focus-visible {
+  outline-offset: -4px;
+}
+
+.cizim-onizleme.devami-var {
+  -webkit-mask: linear-gradient(to bottom, #000 78%, transparent);
+  mask: linear-gradient(to bottom, #000 78%, transparent);
+}
+
+.cizim-onizleme.yuklenemedi::before {
+  content: "Yazı yüklenemedi";
+  display: block;
+  padding: var(--b4);
+  color: var(--soluk);
+  font-size: var(--t-sm);
+  text-align: left;
+}
+
+@media (max-width: 560px) {
+  .cizim-arac .kayit-durumu {
+    display: none;
+  }
+
+  .cizim-grup + .cizim-grup {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* Pencere köşeye kadar büyüyünce asistan küresi kâğıdın üstünde kalmasın */
+body:has(.panel-pencere.genis .cizim-yuzey) .as-yuzen {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  body:has(.cizim-yuzey) .as-yuzen {
+    display: none;
+  }
+}

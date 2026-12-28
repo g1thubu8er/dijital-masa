@@ -19,6 +19,13 @@ const TAM_ODAK_DK = 180; // bu kadar çalışılan gün en koyu tonu alır
 
 const saatYaz = (zaman) => zaman.slice(11, 16).replace(':', '.');
 
+/** Kart tarihlerinin adı: ders kartında "Sınav", proje/kişisel kartta "Teslim", karışıksa ikisi. */
+function tarihAdi(liste) {
+  const ders = liste.some((s) => !s.tur || s.tur === 'ders');
+  const teslim = liste.some((s) => s.tur && s.tur !== 'ders');
+  return ders && teslim ? 'Sınav ve teslim' : teslim ? 'Teslim' : 'Sınav';
+}
+
 export async function takvimGorunum(ctx) {
   const bugun = isoGun(new Date());
   let gorunen = new Date();
@@ -88,7 +95,7 @@ export async function takvimGorunum(ctx) {
     const bitenGorev = gorevler.filter((x) => x.bitti).length;
     const gunNotu = String(g.not || '').trim();
     const satirlar = [
-      ...g.sinav.map((s) => el('span', { class: 'tg-sinav', text: `Sınav · ${s.klasor}` })),
+      ...g.sinav.map((s) => el('span', { class: 'tg-sinav', text: `${tarihAdi([s])} · ${s.klasor}` })),
       gunNotu ? el('span', { class: 'tg-not', text: `✎ ${gunNotu.split(/\r?\n/)[0].slice(0, 32)}` }) : null,
       gorevler.length ? el('span', { class: 'tg-gorev', text: `☑ ${bitenGorev}/${gorevler.length} görev` }) : null,
       ...acikHatirlatma.slice(0, 2).map((h) => el('span', { text: `${saatYaz(h.zaman)} ${h.metin}` })),
@@ -100,7 +107,7 @@ export async function takvimGorunum(ctx) {
       `${d.getDate()} ${AYLAR[d.getMonth()]}, ${GUNLER[haftaGunu(d)]}`,
       gunNotu && 'günlük not var',
       gorevler.length && `${bitenGorev}/${gorevler.length} görev`,
-      g.sinav.length && `${g.sinav.length} sınav`,
+      g.sinav.length && `${g.sinav.length} ${tarihAdi(g.sinav).toLocaleLowerCase('tr-TR')}`,
       acikHatirlatma.length && `${acikHatirlatma.length} hatırlatma`,
       g.tekrar.length && `${g.tekrar.length} tekrar`,
       g.odak_dk && `${g.odak_dk} dakika çalışıldı`,
@@ -132,7 +139,7 @@ export async function takvimGorunum(ctx) {
     const parcalar = [
       `${topla((g) => g.biten.length)} konu bitti`,
       `${topla((g) => g.odak_dk)} dk odak`,
-      topla((g) => g.sinav.length) && `${topla((g) => g.sinav.length)} sınav`,
+      topla((g) => g.sinav.length) && `${topla((g) => g.sinav.length)} ${tarihAdi(buAy.flatMap((g) => g.sinav)).toLocaleLowerCase('tr-TR')}`,
       topla((g) => g.hatirlatma.filter((h) => !h.bitti).length) && `${topla((g) => g.hatirlatma.filter((h) => !h.bitti).length)} açık hatırlatma`,
     ].filter(Boolean);
     ayOzet.textContent = `${AYLAR[ay]} ${gorunen.getFullYear()}: ${parcalar.join(' · ')}`;
@@ -356,10 +363,10 @@ export async function takvimGorunum(ctx) {
         el('span', { class: 'mono soluk', text: `${GUNLER[haftaGunu(d)]} · ${goreli}` })),
       notBolumu,
       gorevBolumu,
-      bolum('Sınav', g.sinav.map((s) => el('li', { class: 'ta-satir ta-sinav' }, el('span', { class: 'ta-metin', text: s.klasor }), klasorBag(s.kid, 'Aç')))),
+      bolum(tarihAdi(g.sinav), g.sinav.map((s) => el('li', { class: 'ta-satir ta-sinav' }, el('span', { class: 'ta-metin', text: s.klasor }), klasorBag(s.kid, 'Aç')))),
       bolum('Hatırlatmalar', hatirlatmalar),
-      bolum('Tekrar', g.tekrar.map((t) => el('li', { class: 'ta-satir' },
-        el('span', { class: 'ta-metin', text: t.konu + (t.gecikti ? ' · gecikti' : '') }),
+      bolum('Tekrar', g.tekrar.map((t) => el('li', { class: 'ta-satir ta-tekrar' },
+        el('span', { class: 'ta-metin', title: t.konu, text: t.konu + (t.gecikti ? ' · gecikti' : '') }),
         el('button', {
           class: 'ta-klasor mono', type: 'button', text: t.klasor,
           on: { click: () => ctx.git({ seviye: 2, klasor: t.kid, panel: 'konular' }) },

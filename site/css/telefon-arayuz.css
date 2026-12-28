@@ -15,6 +15,10 @@
   gap: var(--b2);
 }
 
+.panel-araclar:empty {
+  display: none; /* boş araç kutusu başlıkta aralık bırakmasın */
+}
+
 .gorunum:focus {
   outline: none; /* dokunmatikte ekran okuyucu için odak görünümün kendisine verilir (uygulama.js) */
 }
@@ -145,8 +149,9 @@ dialog.pencere.tel-iletisim {
     flex: 1;
   }
 
-  /* Panel başlığı iki satır: üstte geri, ad, arama; altta panelin düğmeleri (tam genişlik) */
-  .panel > .ust {
+  /* Panel penceresinin başlığı iki satır: üstte ad, arama, kapat; altta panelin düğmeleri (tam genişlik) */
+  .panel-pencere > .ust {
+    position: relative;
     flex-wrap: wrap;
     height: auto;
     min-height: var(--ust-yukseklik);
@@ -154,14 +159,14 @@ dialog.pencere.tel-iletisim {
     row-gap: var(--b2);
   }
 
-  .panel .ust-sag {
+  .panel-pencere .ust-sag {
     display: contents;
   }
 
   .panel-araclar.araclar-konular,
   .panel-araclar.araclar-notlar,
   .panel-araclar.araclar-gorsel {
-    order: 3;
+    order: 2; /* arama ve kapatma (order 1: panelpencere.css) üst satırda kalır */
     flex: 1 0 100%;
     min-width: 0;
   }
@@ -194,15 +199,11 @@ dialog.pencere.tel-iletisim {
     flex: none;
   }
 
-  /* kayıt durumu düğmeleri itmez: üst satırda, aramanın solunda */
-  .panel > .ust {
-    position: relative;
-  }
-
+  /* kayıt durumu düğmeleri itmez: üst satırda, arama ve kapatmanın solunda */
   .araclar-notlar .kayit-durumu {
     position: absolute;
     top: calc(var(--ust-yukseklik) / 2);
-    right: calc(var(--dokunma) + var(--b4));
+    right: calc(2 * var(--dokunma) + var(--b5));
     display: block;
     font-size: var(--t-xs);
     transform: translateY(-50%);

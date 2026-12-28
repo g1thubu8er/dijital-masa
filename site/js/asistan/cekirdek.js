@@ -5,7 +5,7 @@
 
 import { api } from '../api.js';
 import { uzakMi } from '../uzak.js';
-import { coz, ilgiliMi, sade, uyandirmaCoz } from './komutlar.js';
+import { coz, hizliKomutCoz, hizliKomutlarYukle, ilgiliMi, sade, uyandirmaCoz } from './komutlar.js';
 import {
   altyaziOzeti, calTonu, dinle, evetHayir, kaydetVeCoz, kayitVar, konus, okumaVar, okunacak, sesCal, surekliDinle, tanimaVar,
 } from './ses.js';
@@ -20,8 +20,9 @@ const SES_SESI_ANAHTARI = 'tezgah:asistan-ses-sesi';
 const SES_HIZI_ANAHTARI = 'tezgah:asistan-ses-hizi';
 const SIRI_ANAHTARI = 'tezgah:asistan-siri';
 // Sık söylenen kısa cümleler önceden üretilip bellekte tutulur: anında çalınır (sunucu sesi ~2 sn sürer)
-const HAZIR_CUMLELER = ['Dinliyorum.', 'Tamam.', 'Hazır. Çek de.', 'Hangi kart?', 'Ne yazayım?', 'Ana ekran.', 'Takvim.', 'Bulamadım.'];
-const YOKLAMA_MS = 180;
+const HAZIR_CUMLELER = ['Dinliyorum.', 'Yaptım.', 'Tamam.', 'Hazır. Çek de.', 'Hangi kart?', 'Ne yazayım?', 'Ana ekran.', 'Takvim.', 'Bulamadım.'];
+const YOKLAMA_MS = 180; // tek iş için; aynı anda n iş sürerken her biri n kat seyrek sorulur
+const ISLER_MS = 2500; // süren işlerin özeti (işçi, sıra, token) ve sesle başlatılan yeni işler
 const EN_COK_HATA = 6; // üst üste yoklama hatası: bilgisayar kapanmış sayılır
 const SAKLANAN = 30;
 const ALTYAZI_MS = 9000;
@@ -29,6 +30,7 @@ const SOHBET_PENCERE_MS = 45_000; // serbest kipte son etkileşimden sonra 45 sn
 const SIRI_TAKIP_MS = 25_000; // Siri kipinde "Masa" dedikten sonra 25 sn boyunca tekrar "Masa" demeden devam
 const EKO_BEKLE_MS = 320; // asistan konuşmayı bitirince hoparlör yankısı geçsin diye kısa bekleme
 const SESSIZ_BELIRTEC = '[[SESSIZ]]';
+const TAMAM_BELIRTEC = '[[TAMAM]]';
 
 function yukle() {
   try {
@@ -47,26 +49,24 @@ const s = {
   kalan: null,
   panelAcik: false,
   model: ['akilli', 'guclu', 'hizli'].includes(localStorage.getItem(MODEL_ANAHTARI)) ? localStorage.getItem(MODEL_ANAHTARI) : 'akilli',
-  isId: null,
-  sonra: 0,
-  sesli: false,
-  takip: false,
+  isler: [], // aynı anda süren işler: {id, istem, sonra, sesli, sonCevap, … + sunucu özeti}
+  kota: null, // Atlas'ın abonelikten payı ve kullandığı (sunucudan)
+  sesli: false, // hızlı (modelsiz) komut sesle verildi
   sohbet: false, // birebir sürekli sohbet kipi: bir kez uyanınca tekrar "Masa" demeden konuşulur
-  hata: 0,
-  degisti: false,
-  isteHata: false,
-  sonCevap: '',
   sesVar: false,
   dinleVar: false, // sunucuda yerel faster-whisper hazır mı
   duyarlilik: ['yakin', 'dengeli', 'hassas'].includes(localStorage.getItem(DUYARLILIK_ANAHTARI)) ? localStorage.getItem(DUYARLILIK_ANAHTARI) : 'dengeli',
-  sesSesi: localStorage.getItem(SES_SESI_ANAHTARI) === 'emel' ? 'emel' : 'ahmet',
+  sesSesi: ['ema', 'emel'].includes(localStorage.getItem(SES_SESI_ANAHTARI)) ? localStorage.getItem(SES_SESI_ANAHTARI) : 'ahmet',
   sesHizi: ['0.9', '1.0', '1.15', '1.25'].includes(localStorage.getItem(SES_HIZI_ANAHTARI)) ? localStorage.getItem(SES_HIZI_ANAHTARI) : '1.0',
   sesProfili: { etkin: false, esik: 'dengeli', esik_degeri: 0.52, ornek_sayisi: 0, hazir: false },
   uyanik: localStorage.getItem(UYANIK_ANAHTARI) !== '0', // arka planda dinleme: varsayılan AÇIK
   siriKipi: localStorage.getItem(SIRI_ANAHTARI) !== '0', // Siri kipi: "Masa, ..." ile uyanır + 25 sn takip açık
   arkaDinleme: false, // sistem geneli arka plan Siri servisi çalışıyorsa tarayıcı çift mikrofon açmaz
 };
-let zamanlayici = null;
+let islerZamani = null;
+let onayKarti = null; // sesle sorulmakta olan onay
+const bitenler = new Set(); // biten işin kimliği: geç gelen özet onu yeniden açmasın
+const sirada = []; // Atlas başka bir şey dinlerken/okurken biten işlerin sözleri
 let altyaziZamani = null;
 let dinleyici = null;
 let konusmayiKes = null;
@@ -84,6 +84,12 @@ function ayarla(durum) {
   s.durum = durum;
   bildir();
   uyanikGuncelle();
+  if (durum === 'bosta' && sirada.length) setTimeout(() => { if (s.durum === 'bosta') sirada.shift()?.(); }, EKO_BEKLE_MS);
+}
+
+/** Arka plandaki işin sözü kullanıcının sözünü kesmesin: boşta değilse sırasını bekler. */
+function bostaIken(f) {
+  if (s.durum === 'bosta') f(); else sirada.push(f);
 }
 
 function altyaziYaz(metin, kalici = false) {
@@ -193,12 +199,14 @@ function oku(metin, sonra = () => {}) {
 
 function sesliOnay(m) {
   if (m.yerel && uzakMi()) { oku('Bu onayı bilgisayarda vermelisin.'); return; }
+  onayKarti = m;
   const dinleCevap = (tekrar) => {
     if (m.karar !== null || !sesGirisVar()) return;
     ayarla('dinliyor');
     altyaziYaz('Evet ya da hayır de…', true);
     calTonu('uyan');
     dinleyici = dinleAkilli({
+      onay: true,
       bekleMs: tekrar ? 8000 : 10_000,
       bitti: (metin) => {
         dinleyici = null;
@@ -227,10 +235,10 @@ function sesliOnay(m) {
 const sesGirisVar = () => (s.dinleVar && kayitVar) || tanimaVar;
 
 /** Yüksek doğruluklu dinleme: sunucuda Whisper varsa VAD + faster-whisper, yoksa tarayıcı tanıması. */
-function dinleAkilli({ ara = () => {}, bitti, hata, bekleMs = 10_000 }) {
+function dinleAkilli({ ara = () => {}, bitti, hata, bekleMs = 10_000, onay = false }) {
   if (s.dinleVar && kayitVar) {
     return kaydetVeCoz({
-      cozFn: (blob) => api.asistanDinle(blob),
+      cozFn: (blob) => api.asistanDinle(blob, { onay }),
       seviye,
       ara,
       bitti,
@@ -401,125 +409,180 @@ function hataGoster(mesaj) {
   altyaziYaz(mesaj);
 }
 
-function olayIsle(o) {
+const AJAN_ADI = { masa: 'Masa', takvim: 'Takvim', web: 'Web', bilgisayar: 'Bilgisayar', iletisim: 'İletişim', genel: 'Genel' };
+
+function olayIsle(o, is_) {
   if (o.t === 'metin') {
-    ekle({ tur: 'a', m: o.m });
-    s.sonCevap = o.m;
+    ekle({ tur: 'a', m: o.m, is: is_.id });
+    is_.sonCevap = o.m;
   } else if (o.t === 'arac') {
     ekle({ tur: 'arac', ad: o.ad, ozet: o.ozet, durum: o.durum, gunluk: o.gunluk || null, geriAlindi: false });
-    if (o.durum === 'ok') altyaziYaz(o.ozet, true);
+    if (o.durum === 'ok') altyaziYaz(o.ozet);
     if (o.durum === 'ok' && (o.degisti || o.gunluk)) {
-      s.degisti = true;
+      is_.degisti = true;
       tazele(); // iş bitmesini beklemeden değişikliği anında ekrana yansıt
     }
+  } else if (o.t === 'ajan') {
+    // Şef bir alan ajanına iş verdi / ajan bitirdi (docs/ajan-mimarisi.md, A3)
+    const ad = AJAN_ADI[o.ajan] || o.ajan;
+    ekle({ tur: 'arac', ad: `ajan:${o.ajan}`, ozet: `${ad} ajanı · ${o.durum === 'basladi' ? 'başladı' : o.durum === 'hata' ? 'sorun' : 'bitti'} — ${o.m}`, durum: o.durum === 'hata' ? 'hata' : 'ok', gunluk: null, geriAlindi: false });
+    if (o.durum === 'basladi') altyaziYaz(`${ad} ajanı çalışıyor…`);
+  } else if (o.t === 'ogrenildi') {
+    ekle({ tur: 'arac', ad: 'ogrenildi', ozet: `Yeni hızlı komut öğrenildi · ${o.m}`, durum: 'ok', gunluk: null, geriAlindi: false });
+  } else if (o.t === 'sira' || o.t === 'bilgi') {
+    // 5 çalışan da doluysa iş sıraya girer; pahalı iş haber verilir. Sesle istenmişse sesle de söylenir.
+    ekle({ tur: 'bilgi', m: o.m });
+    altyaziYaz(altyaziOzeti(o.m));
+    if (is_.sesli) bostaIken(() => oku(o.m, () => ayarla('bosta')));
+  } else if (o.t === 'yonlendirme') {
+    ekle({ tur: 'bilgi', m: `Ajana iletildi · ${o.m}` });
+  } else if (o.t === 'gozetmen' && o.neden === 'ozet') {
+    ekle({ tur: 'bilgi', m: o.m }); // konuşma özetlendi: sorun değil, bilgi
+  } else if (o.t === 'gozetmen') {
+    ekle({ tur: 'hata', m: `Gözetmen · ${o.m}` }); // döngü / ardışık hata / doğrulanamayan değişiklik
   } else if (o.t === 'git') {
     window.dispatchEvent(new CustomEvent('dm:git', { detail: o.hash })); // uygulama.js adresi doğrulayıp ekranı açar
   } else if (o.t === 'onay') {
-    const m = { tur: 'onay', id: o.id, ozet: o.ozet, neden: o.neden, yerel: Boolean(o.yerel), karar: null };
+    const m = { tur: 'onay', is: is_.id, id: o.id, ozet: o.ozet, neden: o.neden, yerel: Boolean(o.yerel), karar: null };
     ekle(m);
     s.panelAcik = true;
-    altyaziYaz('Onayın gerekiyor', true);
-    ayarla('onay');
-    if (s.sesli || (!s.arkaDinleme && s.uyanik && sesGirisVar())) sesliOnay(m);
+    bostaIken(() => {
+      if (m.karar !== null) { ayarla('bosta'); return; }
+      altyaziYaz('Onayın gerekiyor', true);
+      ayarla('onay');
+      if (is_.sesli || (!s.arkaDinleme && s.uyanik && sesGirisVar())) sesliOnay(m);
+    });
   } else if (o.t === 'onay_sonuc') {
     const kart = s.mesajlar.find((m) => m.tur === 'onay' && m.id === o.id);
     if (kart) degistir(kart, { karar: o.karar });
     if (o.zaman_asimi) ekle({ tur: 'bilgi', m: 'Onay süresi doldu; işlem yapılmadı.' });
-    if (s.durum === 'onay' || s.durum === 'dinliyor') { dinleyici?.iptal(); dinleyici = null; sesiKes(); ayarla('dusunuyor'); }
+    if (onayKarti && onayKarti === kart) {
+      onayKarti = null;
+      dinleyici?.iptal(); dinleyici = null; sesiKes();
+      altyaziYaz('');
+      ayarla('bosta');
+    } else if (s.durum === 'onay' && !s.mesajlar.some((m) => m.tur === 'onay' && m.karar === null)) ayarla('bosta');
   } else if (o.t === 'hata') {
     ekle({ tur: 'hata', m: o.m });
-    s.isteHata = true;
+    is_.isteHata = true;
     altyaziYaz(o.m);
   }
 }
 
-function bitir(d) {
-  clearTimeout(zamanlayici);
-  const cevap = s.sonCevap.trim();
+/** İşi izlemeye başlar (yeni gönderilen, sesle başlatılan ya da sayfa yenilenince süren iş). */
+function izle(is_) {
+  if (bitenler.has(is_.id) || s.isler.some((i) => i.id === is_.id)) return;
+  s.isler.push({ istem: '', sonra: 0, hata: 0, sesli: false, sonCevap: '', isteHata: false, degisti: false, ...is_ });
+  const kayit = s.isler.at(-1);
+  yokla(kayit);
+  if (!islerZamani) islerZamani = setTimeout(isleriYenile, ISLER_MS);
+  bildir();
+}
+
+function birak(is_) {
+  bitenler.add(is_.id);
+  s.isler = s.isler.filter((i) => i !== is_);
+  for (const m of s.mesajlar) if (m.tur === 'onay' && m.is === is_.id && m.karar === null) degistir(m, { karar: false }); // iş bitti: soru düştü
+  if (s.durum === 'onay' && !s.mesajlar.some((m) => m.tur === 'onay' && m.karar === null)) { onayKarti = null; ayarla('bosta'); }
+}
+
+/** Süren işlerin özeti: hangi işçi çalışıyor, sırada mı, kaç token. Başka yerden başlatılan işi de izlemeye alır. */
+function ozetIsle(d) {
+  s.kota = d.kota || s.kota;
+  for (const i of d.isler || []) {
+    const var_ = s.isler.find((x) => x.id === i.id);
+    if (var_) Object.assign(var_, i);
+    else izle(i);
+  }
+}
+
+async function isleriYenile() {
+  islerZamani = null;
+  if (!s.isler.length) return;
+  try { ozetIsle(await api.asistanDurum()); bildir(); } catch { /* yoklama hatası yokla() içinde sayılır */ }
+  if (s.isler.length && !islerZamani) islerZamani = setTimeout(isleriYenile, ISLER_MS);
+}
+
+function bitir(is_, d) {
+  const digerleriVar = s.isler.length > 1;
+  birak(is_);
+  const cevap = is_.sonCevap.trim();
   const sessiz = cevap === SESSIZ_BELIRTEC;
+  const cevapMesaji = (belirtec) => s.mesajlar.findLast?.((m) => m.tur === 'a' && m.is === is_.id && m.m.trim() === belirtec);
   if (sessiz) {
     // Model bunu ilgisiz oda konuşması saydı: mesajı sessizce geri al, tepki verme
-    const sonAsistan = s.mesajlar.lastIndexOf(s.mesajlar.findLast?.((m) => m.tur === 'a' && m.m.trim() === SESSIZ_BELIRTEC));
-    if (sonAsistan >= 0) s.mesajlar.splice(sonAsistan, 1);
-    const sonKul = s.mesajlar.lastIndexOf(s.mesajlar.findLast?.((m) => m.tur === 'k'));
-    if (sonKul >= 0) s.mesajlar.splice(sonKul, 1);
+    const silinen = [cevapMesaji(SESSIZ_BELIRTEC), is_.soz];
+    s.mesajlar = s.mesajlar.filter((m) => !silinen.includes(m));
     sakla();
   }
   const kul = d?.kullanim || {};
   if (!sessiz && kul.girdi) {
-    ekle({ tur: 'bilgi', m: `${Math.max(1, Math.round((kul.girdi + (kul.cikti || 0)) / 1000))} bin token · ${Math.round((kul.sure_ms || 0) / 1000)} sn` });
+    const hangisi = digerleriVar && is_.istem ? `“${is_.istem.slice(0, 60)}” bitti · ` : '';
+    ekle({ tur: 'bilgi', m: `${hangisi}${Math.max(1, Math.round((kul.girdi + (kul.cikti || 0)) / 1000))} bin token · ${Math.round((kul.sure_ms || 0) / 1000)} sn` });
   }
-  s.isId = null;
-  s.hata = 0;
-  if (s.degisti) tazele();
-  s.degisti = false;
+  if (is_.degisti) tazele();
   durumuYenile();
-  if (s.isteHata) { s.panelAcik = true; s.sohbet = false; }
-  const sesli = s.sesli;
-  const hataOldu = s.isteHata;
-  s.sesli = false;
-  s.takip = false;
-  s.isteHata = false;
-  if (sessiz) {
-    ayarla('bosta');
+  if (is_.isteHata) { s.panelAcik = true; s.sohbet = false; }
+  if (sessiz) { bildir(); return; }
+  if (cevap === TAMAM_BELIRTEC) {
+    // Eylem sessizce tamamlandı: anlatma yok; ekranda ve sesli istekte yalnız "Yaptım."
+    const son = cevapMesaji(TAMAM_BELIRTEC);
+    if (son) degistir(son, { m: 'Yaptım.' });
+    sakla();
+    if (!is_.isteHata) sonEtkilesim = Date.now();
+    if (is_.sesli) bostaIken(() => oku('Yaptım.', () => ayarla('bosta')));
+    bildir();
     return;
   }
   if (cevap) {
     sonEtkilesim = Date.now();
     altyaziYaz(altyaziOzeti(cevap));
   }
-  const bittiSonra = () => {
-    if (!hataOldu) sonEtkilesim = Date.now();
-    ayarla('bosta'); // sürekli dinleme (uyanikGuncelle) 420 ms sonra otomatik devam eder
-  };
-  if (sesli && cevap) {
+  if (is_.sesli && cevap) {
     const { metin, kisaldi } = okunacak(cevap);
     if (kisaldi) s.panelAcik = true;
     const ek = kisaldi && !/ekranda/i.test(metin) ? ' Ayrıntıları ekranda gösterdim.' : '';
-    oku(metin + ek, bittiSonra);
-  } else {
-    bittiSonra();
+    // sürekli dinleme (uyanikGuncelle) okuma bitince otomatik devam eder
+    bostaIken(() => oku(metin + ek, () => { if (!is_.isteHata) sonEtkilesim = Date.now(); ayarla('bosta'); }));
   }
+  bildir();
 }
 
-async function yokla() {
-  if (!s.isId) return;
+async function yokla(is_) {
+  if (!s.isler.includes(is_)) return;
   try {
-    const d = await api.asistanIs(s.isId, s.sonra);
-    s.hata = 0;
-    d.olaylar.forEach(olayIsle);
-    s.sonra = d.son;
+    const d = await api.asistanIs(is_.id, is_.sonra);
+    is_.hata = 0;
+    d.olaylar.forEach((o) => olayIsle(o, is_));
+    is_.sonra = d.son;
     if (d.olaylar.length) bildir();
-    if (d.olaylar.some((o) => o.t === 'son')) { bitir(d); return; }
+    if (d.olaylar.some((o) => o.t === 'son')) { bitir(is_, d); return; }
   } catch {
-    if (++s.hata >= EN_COK_HATA) {
-      hataGoster('Bilgisayara ulaşılamıyor. İş bilgisayarda sürüyor olabilir; geri gelince yeniden dene.');
-      s.isId = null;
+    if (++is_.hata >= EN_COK_HATA) {
+      if (s.isler.length === 1) hataGoster('Bilgisayara ulaşılamıyor. İş bilgisayarda sürüyor olabilir; geri gelince yeniden dene.');
+      birak(is_);
+      bitenler.delete(is_.id); // bağlantı gelince yeniden izlenebilsin
       s.panelAcik = true;
-      ayarla('bosta');
+      bildir();
       return;
     }
   }
-  zamanlayici = setTimeout(yokla, YOKLAMA_MS);
+  setTimeout(() => yokla(is_), YOKLAMA_MS * Math.max(1, s.isler.length));
 }
 
-async function gonder(metin, { sesli = false, takip = false } = {}) {
-  if (await yerelDene(metin, sesli)) return;
-  ekle({ tur: 'k', m: metin });
-  s.sesli = sesli;
-  s.takip = takip;
-  s.sonCevap = '';
-  s.isteHata = false;
+/** dogrudan: uygulamanın hazırladığı istek; yerel kurallar denenmeden modele gider. */
+async function gonder(metin, { sesli = false, takip = false, dogrudan = false } = {}) {
+  if (!dogrudan && await yerelDene(metin, sesli)) return;
+  const soz = { tur: 'k', m: metin };
+  ekle(soz);
   altyaziYaz(metin, true);
   ayarla('dusunuyor');
   try {
     const { id } = await api.asistanBaslat(metin, gecmisHazirla(), s.model, sesli, ekranDurumu(), takip);
-    s.isId = id;
-    s.sonra = 0;
-    yokla();
+    izle({ id, istem: metin, sesli, soz });
+    altyaziYaz(metin);
+    ayarla('bosta'); // iş arkada sürer; yeni istek hemen verilebilir
   } catch (h) {
-    s.sesli = false;
-    s.takip = false;
     s.sohbet = false;
     hataGoster(h.message);
     s.panelAcik = true;
@@ -537,19 +600,48 @@ async function baglamAl() {
   return { adaylar, mevcut: { klasor: (location.hash.match(/\/k\/([0-9a-f]{8})/) || [])[1] || null } };
 }
 
+/** Şef'in öğrendiği komut (sunucu eşler, modelsiz yeniden oynatır); öğrenilmemişse false (modele gider). */
+async function ogrenilenDene(metin) {
+  let r;
+  try { r = await api.asistanHizli({ islem: 'ogrenilen', metin }); } catch { return false; }
+  if (!r || !r.tamam) return false;
+  if (r.ekran) window.dispatchEvent(new CustomEvent('dm:git', { detail: r.ekran }));
+  ekle({ tur: 'k', m: metin });
+  ekle({ tur: 'arac', ad: 'ogrenilen', ozet: r.ozet, durum: 'ok', gunluk: null, geriAlindi: false });
+  tazele();
+  sonEtkilesim = Date.now();
+  return true;
+}
+
+/** Sunucunun modelsiz ayrıştırıcısı (sistem geneli dinleyiciyle aynı kurallar): "sesi 20 yap", "bugün ne var". */
+async function sunucudaDene(metin, sesli) {
+  if (uzakMi() || metin.split(/\s+/).length > 12) return false;
+  let r;
+  try { r = await api.asistanHizli({ islem: 'soz', metin }); } catch { return false; }
+  if (!r || !r.tamam) return false;
+  ekle({ tur: 'k', m: metin });
+  if (r.konus) ekle({ tur: 'a', m: r.soz });
+  else ekle({ tur: 'arac', ad: 'hizli', ozet: r.ozet, durum: 'ok', gunluk: null, geriAlindi: false });
+  altyaziYaz(r.konus ? altyaziOzeti(r.soz) : r.ozet);
+  if (sesli && r.konus) await soyle(r.soz);
+  sonEtkilesim = Date.now();
+  ayarla('bosta');
+  return true;
+}
+
 /** Komut yerelde çözülürse yürütür (true); aksi hâlde false (metin asistan modeline gider). */
 async function yerelDene(metin, sesli) {
   const telefon = telefonKomutu(metin); // telefon eki kancası (telefon-ek.js)
   if (telefon) { ekle({ tur: 'k', m: metin }); ekle({ tur: 'arac', ad: 'telefon', ozet: telefon, durum: 'ok', gunluk: null, geriAlindi: false }); sonEtkilesim = Date.now(); ayarla('bosta'); return true; }
   let baglam;
   try { baglam = await baglamAl(); } catch { return false; }
-  const niyet = coz(metin, baglam);
-  if (!niyet) return false;
+  // önce yerleşik kurallar, sonra kullanıcının hizli_komutlar.json kalıpları (ikisi de modelsiz)
+  const niyet = coz(metin, baglam) || hizliKomutCoz(metin, await hizliKomutlarYukle(), baglam);
+  if (!niyet) return (await ogrenilenDene(metin)) || (await sunucudaDene(metin, sesli));
   // yazıyla verilen eksik komutta soru sorulamaz: model halletsin
   const eksik = (niyet.tur === 'not' && (!niyet.hedef || !niyet.icerik)) || (niyet.tur === 'foto' && !niyet.hedef) || (niyet.tur === 'ac' && !niyet.hedef);
   if (eksik && !sesli) return false;
   s.sesli = sesli;
-  s.isteHata = false;
   ayarla('dusunuyor');
   let sonuc = null;
   try {
@@ -574,25 +666,33 @@ async function yerelDene(metin, sesli) {
   return true;
 }
 
+async function isDurdur(id) {
+  try {
+    await api.asistanIptal(id);
+  } catch (h) {
+    hataGoster(h.message);
+  }
+}
+
+/** Okuma ya da dinleme sürüyorsa yalnız onu keser; değilse süren bütün işleri durdurur. */
 async function durdur() {
+  const sozde = s.durum === 'konusuyor' || s.durum === 'dinliyor';
+  sirada.length = 0;
   s.sohbet = false;
   dinleyici?.iptal();
   dinleyici = null;
   sesiKes();
-  if (!s.isId) { ayarla('bosta'); return; }
-  try {
-    await api.asistanIptal(s.isId);
-  } catch (h) {
-    hataGoster(h.message);
-  }
+  onayKarti = null;
+  ayarla('bosta');
+  if (!sozde) await Promise.all(s.isler.map((i) => isDurdur(i.id)));
 }
 
 async function onayVer(m, karar) {
   degistir(m, { karar }); // iyimser: kart hemen kapanır, sunucu reddederse geri açılır
   bildir();
   try {
-    await api.asistanOnay(s.isId, m.id, karar);
-    if (s.durum === 'onay') ayarla('dusunuyor');
+    await api.asistanOnay(m.is, m.id, karar);
+    if (s.durum === 'onay' && !s.mesajlar.some((x) => x.tur === 'onay' && x.karar === null)) ayarla('bosta');
   } catch (h) {
     degistir(m, { karar: null });
     hataGoster(h.message);
@@ -614,19 +714,19 @@ async function durumuYenile() {
     s.kalan = d.kalan;
     s.sesVar = Boolean(d.ses);
     s.dinleVar = Boolean(d.dinle);
+    // Ses seçimi bilgisayardaki ayardan gelir: arka plan dinleyicisiyle uygulama aynı sesle konuşsun
+    if (['ema', 'ahmet', 'emel'].includes(d.ayarlar?.ses) && d.ayarlar.ses !== s.sesSesi) {
+      s.sesSesi = d.ayarlar.ses;
+      localStorage.setItem(SES_SESI_ANAHTARI, s.sesSesi);
+      sesOnbellegi.clear();
+    }
     const androidServis = Boolean(window.AndroidMasa?.servisAcik?.());
     s.arkaDinleme = androidServis || (!uzakMi() && Boolean(d.arka_dinleme));
     if (d.ses_profili) s.sesProfili = d.ses_profili;
     if (s.uyanik) hazirCumleleriYukle();
     uyanikGuncelle();
     if (!d.hazir && !s.mesajlar.some((m) => m.yok)) ekle({ tur: 'hata', m: 'Claude Code bu bilgisayarda bulunamadı.', yok: true });
-    if (d.calisan && !s.isId) { // sayfa yenilendi ya da başka cihazdan başlamış bir iş var: kaldığı yerden izle
-      s.isId = d.calisan;
-      s.sonra = 0;
-      s.sesli = false;
-      ayarla('dusunuyor');
-      yokla();
-    }
+    ozetIsle(d); // sayfa yenilendi ya da başka yerden başlamış işler var: kaldığı yerden izle
   } catch (h) {
     s.hazir = false;
     if (!s.mesajlar.some((m) => m.baglanti)) ekle({ tur: 'hata', m: h.message, baglanti: true });
@@ -638,7 +738,7 @@ const panelAc = () => { s.panelAcik = true; bildir(); };
 const panelKapat = () => { s.panelAcik = false; bildir(); };
 
 function sohbetiTemizle() {
-  if (s.isId) return;
+  if (s.isler.length) return;
   s.mesajlar.length = 0;
   s.sohbet = false;
   s.altyazi = '';
@@ -658,7 +758,7 @@ export const asistan = {
     bildir();
   },
   sesAyarla: ({ ses, hiz } = {}) => {
-    if (ses === 'ahmet' || ses === 'emel') {
+    if (['ema', 'ahmet', 'emel'].includes(ses)) {
       s.sesSesi = ses;
       localStorage.setItem(SES_SESI_ANAHTARI, ses);
     }
@@ -683,10 +783,11 @@ export const asistan = {
   },
   sesProfiliGuncelle: (p) => { if (p) { s.sesProfili = p; bildir(); } },
   dinlemeDuraklat: (dur) => { disDuraklama = Boolean(dur); uyanikGuncelle(); },
-  yaz: (metin) => gonder(metin, { sesli: false }),
+  yaz: (metin, { dogrudan = false } = {}) => gonder(metin, { sesli: false, dogrudan }),
   dinleDegistir,
   uyanikDegistir,
   durdur,
+  isDurdur,
   onayVer,
   geriAl,
   gunluk: () => api.asistanGunluk(),

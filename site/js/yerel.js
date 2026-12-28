@@ -218,6 +218,7 @@ export function ortula(yol, veri) {
   for (const oge of kuyruk()) {
     if (yol === '/api/klasorler') sonuc = listeyeUygula(oge, sonuc);
     else if (kid && alt === '') sonuc = detayaUygula(oge, kid, sonuc);
+    else if (alt?.startsWith('cizim/') && oge.yontem === 'PUT' && oge.yol === yol) sonuc = { r: oge.govde.r, ...structuredClone(oge.govde.cizim) };
     else if (yol.startsWith('/api/takvim')) sonuc = takvimeUygula(oge, sonuc);
   }
   return sonuc;

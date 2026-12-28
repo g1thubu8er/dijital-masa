@@ -2,6 +2,9 @@
 
 import { api } from '../api.js';
 import { asistan } from '../asistan/cekirdek.js';
+import { bellegeAl, cizimGetir, cizimOnizleme } from '../cizim/onizleme.js';
+import { EN } from '../cizim/murekkep.js';
+import { yaziYuzeyi } from '../cizim/yuzey.js';
 import { isaretGoster } from '../isaretci.js';
 import { kartlariCalis, kartlariCikar, kartVadesiGeldiMi } from '../kartlar.js';
 import { bildir, el, geciktir, hataBildir, ikon, kimlik, menuAc, tarihYaz } from '../ortak.js';
@@ -10,6 +13,9 @@ import { yerelMi } from '../uzak.js';
 function ilkSatirlar(metin, adet) {
   return metin.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, adet);
 }
+
+/** Yazısı da kalem çizimi de olmayan not boştur: panel kapanınca bırakılmaz. */
+const doluMu = (n) => Boolean(n.metin.trim() || n.cizim);
 
 /**
  * Şablon metnini yeni not için doldurur: {{tarih}} bugün, {{klasor}} klasör adı, {{imlec}} imlecin duracağı yer.
@@ -48,12 +54,12 @@ export default {
   },
 
   onizleme(k) {
-    const dolu = k.notlar.filter((n) => n.metin.trim());
+    const dolu = k.notlar.filter(doluMu);
     if (!dolu.length) return el('span', { class: 'kart-bos', text: 'Not panosu boş.' });
     const son = [...dolu].sort((a, b) => (b.guncelleme > a.guncelleme ? 1 : -1));
     return el('span', { class: 'not-onizleme' },
       ...son.slice(0, 2).map((n) => el('span', { class: 'not-parca' },
-        ...ilkSatirlar(n.metin, 3).map((s, i) => el('span', { class: i ? '' : 'ilk', text: s.replace(/^#{1,6}\s+/, '') })),
+        ...(n.metin.trim() ? ilkSatirlar(n.metin, 3) : ['El yazısı']).map((s, i) => el('span', { class: i ? '' : 'ilk', text: s.replace(/^#{1,6}\s+/, '') })),
         el('span', { class: 'mono soluk', text: tarihYaz(n.guncelleme) }))));
   },
 
@@ -69,6 +75,8 @@ export default {
     // Ekranın sahip olduğu liste: arka plan tazelemesi k.notlar'ı değiştirse de yazılanlar burada
     let ekrandaki = k.notlar;
     let cizBekliyor = false;
+    let yuzey = null; // açık yazı yüzeyi (cizim/yuzey.js)
+    let yazilanNot = null; // yüzeyde yazılan not: arka plan tazelemesi nesnesini değiştirmesin
 
     const kaydet = geciktir(async (ek = {}) => {
       durum.textContent = 'kaydediliyor…';
@@ -123,9 +131,9 @@ export default {
         kaydet();
       };
       const goster = () => {
-        if (!not.metin.trim()) return; // boş not düzenleme kipinde kalır
+        if (!not.metin.trim() && !not.cizim) return; // boş not düzenleme kipinde kalır
         isaretGoster(gorunum, not.metin, { gorevDegistir });
-        gorunum.hidden = false;
+        gorunum.hidden = !not.metin.trim(); // yalnız kalem yazısı olan notta çizimin üstünde boş satır durmasın
         alan.hidden = true;
       };
       gorunum.addEventListener('click', (olay) => { if (!olay.target.closest('a, input')) duzenle(); });
@@ -157,13 +165,17 @@ export default {
         },
       }, ikon('sabitle'));
       const kart = el('article', { class: `not${not.sabit ? ' not-sabit' : ''}`, dataset: { id: not.id } },
-        alan, gorunum,
+        alan, gorunum, not.cizim ? cizimOnizleme(k.id, not, () => kalemleYaz(not)) : null,
         el('footer', {}, zaman,
           el('span', { class: 'not-eylemler' },
+            not.cizim ? el('button', { class: 'ikon-dugme', type: 'button', 'aria-label': 'Metni düzenle', title: 'Metni düzenle', on: { click: duzenle } }, ikon('kalem')) : null,
+            el('button', {
+              class: 'ikon-dugme', type: 'button', 'aria-label': 'Kalemle yaz', title: 'Kalemle yaz', on: { click: () => kalemleYaz(not) },
+            }, ikon('imza')),
             sabitleDugme,
             el('button', { class: 'ikon-dugme', type: 'button', 'aria-label': 'Notu sil', title: 'Sil', on: { click: () => sil(not) } }, ikon('sil')))));
       gorunum.hidden = true;
-      if (not.metin.trim() && !yazmayaAcik) goster(); // panel açılırken var olan notlar biçimli gelir; yeni not yazmaya açık
+      if (doluMu(not) && !yazmayaAcik) goster(); // panel açılırken var olan notlar biçimli gelir; yeni not yazmaya açık
       else requestAnimationFrame(() => boyutla(alan));
       return kart;
     }
@@ -191,6 +203,67 @@ export default {
       kaydet();
     }
 
+    /**
+     * Notu yazı yüzeyinde açar. not verilmezse yeni not: ilk çizgi kaydedilince panoya girer, hiç yazılmazsa iz bırakmaz.
+     * Çizim ayrı dosyaya, sürümü (cizim.r) nota yazılır; önce çizim, sonra liste kaydedilir (depo.notlar_kaydet bunu bekler).
+     */
+    async function kalemleYaz(not = null) {
+      if (yuzey) return;
+      let cizim = null;
+      if (not?.cizim) {
+        try {
+          cizim = await cizimGetir(k.id, not);
+        } catch (h) {
+          hataBildir(h); // okunamayan çizimin üstüne boş kâğıt açılmaz
+          return;
+        }
+        if (yuzey) return;
+      }
+      if (!not) {
+        const an = new Date();
+        const gun = an.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+        not = { id: kimlik(), metin: `El yazısı · ${gun}`, olusturma: an.toISOString(), guncelleme: an.toISOString() };
+      }
+      const cizimiKaydet = async (yeniCizim) => {
+        const bos = !yeniCizim.cizgiler.length;
+        if (bos && !not.cizim) return;
+        const r = kimlik();
+        await api.cizimKaydet(k.id, not.id, r, not.cizim?.r ?? null, yeniCizim);
+        if (bos) delete not.cizim;
+        else {
+          not.cizim = { r, oran: yeniCizim.boy / EN };
+          bellegeAl(not.id, { r, ...yeniCizim });
+        }
+        not.guncelleme = new Date().toISOString();
+        if (!k.notlar.includes(not)) k.notlar.unshift(not);
+        ekrandaki = k.notlar;
+        kaydet();
+        kaydet.hemen();
+      };
+      const kendi = yaziYuzeyi({
+        baslik: ilkSatirlar(not.metin, 1)[0] || 'Not',
+        cizim,
+        kaydet: cizimiKaydet,
+        buyut: ctx.buyutDugmesi?.(),
+        bitti: (soz) => {
+          yuzey = null;
+          yazilanNot = null;
+          kendi.kok.remove();
+          ctx.yaziKipi?.(false);
+          if (govde.isConnected) {
+            ciz();
+            pano.querySelector(`[data-id="${CSS.escape(not.id)}"] .cizim-onizleme`)?.focus({ preventScroll: true });
+          }
+          soz.then((oldu) => { if (!oldu) bildir('Son yazdıkların kaydedilemedi: sunucuya ulaşılamadı'); });
+        },
+      });
+      yuzey = kendi;
+      yazilanNot = not;
+      ctx.yaziKipi?.(true);
+      ctx.pencere.append(kendi.kok);
+      kendi.basla();
+    }
+
     /** "Not" yanındaki seçici: boş not ya da depodaki şablonlardan biri. */
     async function sablonMenusu() {
       let sablonlar = [];
@@ -209,7 +282,7 @@ export default {
       k.notlar.splice(sira, 1);
       ciz();
       kaydet();
-      if (!not.metin.trim()) return;
+      if (!doluMu(not)) return;
       bildir('Not silindi', { eylem: { ad: 'Geri al', fn: () => { k.notlar.splice(sira, 0, not); ciz(); kaydet(); } } });
     }
 
@@ -232,6 +305,7 @@ export default {
       on: { click: sablonMenusu },
     }, ikon('asagi'));
     ctx.ustSag.append(durum, kartDugme, aiKartDugme,
+      el('button', { class: 'dugme', type: 'button', title: 'Çizim tabletiyle yeni not', on: { click: () => kalemleYaz() } }, ikon('imza'), 'Kalemle yaz'),
       el('button', { class: 'dugme dugme-birincil', type: 'button', on: { click: () => yeni() } }, ikon('arti'), 'Not'),
       sablonDugme);
     govde.append(bos, pano);
@@ -251,11 +325,12 @@ export default {
       yenile: () => {
         // Kullanıcı bir not kartında aktif olarak yazıyorsa elindeki metni kesme; odak dışarıdaysa anında çiz
         const aktifEl = document.activeElement;
-        const yaziyor = Boolean(aktifEl && pano.contains(aktifEl) && aktifEl.tagName === 'TEXTAREA');
+        const metinde = Boolean(aktifEl && pano.contains(aktifEl) && aktifEl.tagName === 'TEXTAREA');
+        const yaziyor = metinde || Boolean(yazilanNot);
         const sunucudaki = k.notlar;
         // Yazılıyorsa ya da gönderilmemiş değişiklik varsa ekrandaki nesneler kalır (yoksa not boş kaydedilirdi)
         if (sunucudaki !== ekrandaki && (yaziyor || kaydet.bekliyor())) {
-          const yazilanId = yaziyor ? aktifEl.closest('.not')?.dataset.id : null;
+          const yazilanId = yazilanNot?.id ?? (metinde ? aktifEl.closest('.not')?.dataset.id : null);
           k.notlar = notlariBirlestir(ekrandaki, sunucudaki, bilinen, yazilanId);
         }
         for (const n of sunucudaki) bilinen.add(n.id);
@@ -267,11 +342,12 @@ export default {
         ciz();
       },
       yik: () => {
+        yuzey?.kapat({ zorla: true });
         window.removeEventListener('pagehide', sayfaGizlendi);
         pano.removeEventListener('focusout', odakCikti);
         // boş notları bırakma
         const once = k.notlar.length;
-        k.notlar = k.notlar.filter((n) => n.metin.trim());
+        k.notlar = k.notlar.filter(doluMu);
         if (k.notlar.length !== once) kaydet();
         kaydet.hemen();
       },

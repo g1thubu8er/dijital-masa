@@ -39,8 +39,8 @@ export async function temaDegistir(kaynak) {
   const yaricap = parseFloat(getComputedStyle(kaynak).borderTopLeftRadius) || 0;
   const perde = document.createElement('div');
   perde.className = 'perde';
-  perde.style.setProperty('--x', `${r.left + r.width / 2}px`);
-  perde.style.setProperty('--y', `${r.top + r.height / 2}px`);
+  perde.style.setProperty('--perde-x', `${r.left + r.width / 2}px`);
+  perde.style.setProperty('--perde-y', `${r.top + r.height / 2}px`);
   perde.style.setProperty('--ic', RENK[yeni]);
   perde.style.setProperty('--dis', 'transparent');
   document.body.append(perde);

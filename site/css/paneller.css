@@ -1636,6 +1636,48 @@ dialog.pencere.baglanti {
   gap: var(--b1);
   max-height: 15rem;
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cizgi-guclu) transparent;
+}
+
+.simdi-plan-oge {
+  display: flex;
+  align-items: stretch;
+  gap: var(--b2);
+}
+
+.simdi-plan-oge .simdi-plan-satir {
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.simdi-hazirla {
+  flex: none;
+  min-height: 0;
+  padding: 0 var(--b3);
+  font-size: var(--t-sm);
+}
+
+@media (max-width: 560px) {
+  .simdi-plan-liste {
+    max-height: none; /* pencere zaten kayıyor; iç içe iki kaydırma olmasın */
+  }
+
+  .simdi-plan-oge .simdi-plan-satir {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .simdi-plan-ad {
+    max-width: 100%;
+  }
+}
+
+div.simdi-plan-satir {
+  cursor: default;
 }
 
 .simdi-plan-satir {

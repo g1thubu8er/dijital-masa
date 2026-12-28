@@ -346,6 +346,7 @@
 
 .ta-bolum ul {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* uzun klasör adı satırı sütundan taşırmasın */
   gap: var(--b1);
   margin: 0;
   padding: 0;
@@ -393,6 +394,25 @@
 .ta-satir.ta-sinav .ta-klasor {
   color: var(--zemin);
   border-color: color-mix(in srgb, var(--zemin) 45%, var(--murekkep));
+}
+
+/* tekrar: konu adı uzun olabilir; klasör etiketi yanına sıkışmaz, altına iner */
+.ta-satir.ta-tekrar {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--b1);
+  padding-block: var(--b2);
+}
+
+.ta-tekrar .ta-metin {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.ta-tekrar .ta-klasor {
+  max-width: 100%;
 }
 
 .ta-metin {
@@ -472,7 +492,14 @@
 @media (max-width: 960px) {
   .takvim-govde {
     grid-template-columns: 1fr;
+    /* tek sütunda satırlar içerik boyunda: eskiden kapsayıcı yüksekliğine sıkışıp ay ızgarası altındaki günlük notun üstüne biniyordu */
+    grid-auto-rows: max-content;
+    align-content: start;
     overflow-y: auto;
+  }
+
+  .takvim-ay {
+    min-height: auto;
   }
 
   .takvim-ayrinti {

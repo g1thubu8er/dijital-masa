@@ -2,10 +2,13 @@
 // son başarılı kopya. API verisi burada değil, api.js'te önbelleğe alınır: başka kökene (tünel)
 // giden isteklere hizmet çalışanı hiç karışmaz, bir tarayıcı kısıtı uygulamayı kilitleyemez.
 
-const ONBELLEK = 'dijital-masa-kabuk-31';
+const ONBELLEK = 'dijital-masa-kabuk-35';
 // Röle, bilgisayar kapalı/uyuyorsa ağ hatası değil 503/504 yanıtı verir (X-Masa-Cevrimdisi): bu da "ağ yok" sayılır.
 // Önbelleği olan sayfa için ağ beklemesi sınırlıdır; uyuyan bilgisayarın rölesi isteği 30 sn tutabilir.
 const AG_SURESI_MS = 6_000;
+// ignoreVary: uzak kapı 'Vary: Origin' yollar; modül ve yazı tipi istekleri Origin taşır, önbelleğe alınanlar taşımaz.
+// Yok sayılmazsa dosya önbellekte olduğu halde bulunamaz ve uygulama bilgisayar kapalıyken açılmaz.
+const ESLESME = { ignoreSearch: true, ignoreVary: true };
 const ulasilamaz = (y) => (y.status >= 502 && y.status <= 504) || y.headers.get('X-Masa-Cevrimdisi') === '1';
 
 async function agdan(istek, sinirli) {
@@ -105,7 +108,7 @@ self.addEventListener('message', (olay) => {
     for (const ham of new Set(olay.data.adresler)) {
       const adres = new URL(ham, self.registration.scope);
       if (!adres.href.startsWith(self.registration.scope) || adres.pathname.includes('/api/') || adres.pathname.endsWith('.apk')) continue;
-      if (!(await kutu.match(adres.href, { ignoreSearch: true }))) await kutu.add(adres.href).catch(() => {});
+      if (!(await kutu.match(adres.href, ESLESME))) await kutu.add(adres.href).catch(() => {});
     }
   })());
 });
@@ -161,7 +164,7 @@ self.addEventListener('fetch', (olay) => {
   const adres = new URL(istek.url);
   if (adres.origin !== self.location.origin || adres.pathname.includes('/api/') || adres.pathname.endsWith('.apk')) return;
   olay.respondWith((async () => {
-    const kayitli = await caches.match(istek, { ignoreSearch: true });
+    const kayitli = await caches.match(istek, ESLESME);
     const yerel = adres.hostname === '127.0.0.1' || adres.hostname === 'localhost';
     const belgeMi = yerel || istek.mode === 'navigate' || adres.pathname.endsWith('/') || adres.pathname.endsWith('.html');
     const guncelle = async () => {

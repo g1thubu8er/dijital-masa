@@ -8,4 +8,4 @@ değişiklikleri kendinde biriktirip bilgisayar açılınca aktarır. Bu depoda 
 - Röle: Cloudflare Worker + SQLite Durable Object (Workers Free planı)
 - Yayın: `.github/workflows/yayinla.yml` — gizli değerler `CLOUDFLARE_API_TOKEN`, `MASA_SIRRI`
 
-Bu depo bilgisayardaki asıl projeden üretilir (`dagit/yayin-deposu.sh`); burada elle değiştirmeyin.
+Asıl proje bilgisayardadır; bu depo iki yönlü eşitlenir. Nasıl çalışılacağı: `TELEFON-DEGISIKLIKLERI.md`.

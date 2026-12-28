@@ -7,6 +7,8 @@ dialog.pencere.arama {
   padding: var(--b3);
   gap: var(--b2);
   grid-template-rows: auto auto minmax(0, 1fr) auto;
+  /* tek sütun daralabilir olmalı: yoksa kaydırmalı etiket satırı sütunu içeriği kadar genişletir (320 px'te pencere taşıyordu) */
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
   border-radius: var(--r-xl);
 }

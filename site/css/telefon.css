@@ -294,3 +294,112 @@
   text-decoration: underline dotted;
   text-underline-offset: 3px;
 }
+
+/* ==========================================================================
+   Dar ekran düzeltmeleri (taşma/kayma taraması, 320–430 px): başlık eylemleri, alt şerit, dokunma hedefleri.
+   ========================================================================== */
+@media (max-width: 720px) {
+  /* Başlık: eylemler sığmazsa alt satıra iner (eskiden sağa taşıp ekran dışında kalıyordu) */
+  .ust {
+    height: auto;
+    min-height: var(--ust-yukseklik);
+    flex-wrap: wrap;
+    row-gap: var(--b1, 4px);
+    padding-block: var(--b2);
+  }
+
+  .baslik-grup {
+    flex: 1 1 4.5rem;
+    min-width: 0;
+  }
+
+  .ust-sag {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 560px) {
+  /* Konular panelindeki üçlü seçici dar ekranda tam genişliğe yayılır */
+  .ust-sag .secici {
+    max-width: 100%;
+    flex-wrap: nowrap;
+  }
+
+  .ust-sag .secici label {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: var(--b2);
+    text-align: center;
+  }
+
+  /* Ana ekran alt şeridi: Takvim/Düzenle düğmeleri sığmazsa daralır, tema düğmesi ekranda kalır */
+  .ana-alt-normal {
+    flex-wrap: nowrap;
+  }
+
+  .ana-alt-sol {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: var(--b2);
+  }
+
+  .ana-alt-sol .dugme {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding-inline: var(--b3);
+  }
+
+  .ana-alt-normal .ana-tema {
+    flex: none;
+    min-width: var(--dokunma);
+  }
+
+  /* Takvim hafta çubuğu: yedi gün eşit genişlikte, parmakla vurulabilir */
+  .th-gun {
+    flex: 1 1 0;
+    min-width: 36px;
+    min-height: 44px;
+  }
+
+  .ta-kucuk-dugme {
+    min-height: 36px;
+    padding-inline: var(--b3);
+  }
+}
+
+@media (max-width: 360px) {
+  .ana-alt-sol .dugme {
+    padding-inline: var(--b2);
+    font-size: var(--t-xs);
+  }
+}
+
+/* Köşedeki küçük asistan küresi (96 px, sağ altta sabit) listenin son satırını örtmesin: kaydırma alanlarının altına pay */
+@media (max-width: 560px) {
+  .takvim-govde,
+  .tezgah,
+  .panel-govde,
+  .izgara-alan {
+    padding-bottom: calc(96px + 2 * var(--b4));
+  }
+}
+
+/* 360–420 px: ana ekran başlığında marka + dört simge tek satıra sığsın (aksi halde simgeler ikinci satıra iniyordu) */
+@media (max-width: 420px) {
+  .ust {
+    column-gap: var(--b3);
+  }
+
+  .ust > .marka {
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  .ust-sag {
+    gap: 0;
+  }
+}

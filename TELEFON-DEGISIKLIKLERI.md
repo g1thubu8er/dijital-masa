@@ -1,19 +1,16 @@
-# Telefon değişiklikleri (28 Aralık 2026)
+# Telefon ve bilgisayar arasında çalışma
 
-Bu değişiklikler doğrudan bu depoda yapıldı. Depo normalde bilgisayardaki asıl projeden `dagit/yayin-deposu.sh`
-ile üretilir. **Bu betiği yeniden çalıştırmadan önce** buradaki değişiklikleri asıl projeye alın; yoksa silinirler.
+Bu depo iki yönlüdür: telefondan burada değişiklik yapılabilir, bilgisayar da kendi sürümünü buraya yollar.
 
-## Bilgisayara alma
+- **Telefondan (Claude uygulaması):** önce `git pull`, sonra değişiklik `site/` içinde, gönderim `main`'e. Arayüz değiştiyse
+  `site/sw.js` içindeki `ONBELLEK` numarası artırılmalı. Gönderim uygulamayı kendiliğinden yayınlar.
+- **Bilgisayarda alma:** `dagit/telefondan-al.sh` (üç yollu birleştirir, iki tarafı da korur).
+- **Bilgisayardan gönderme:** `dagit/yayin-deposu.sh --gonder "mesaj"` (alınmamış telefon değişikliği varsa durur).
 
-```sh
-git clone https://github.com/g1thubu8er/dijital-masa   # ya da: git pull
-git diff 414e38a -- site > telefon.patch                # 414e38a: değişikliklerden önceki son yayın
-```
+28 Aralık 2026: aşağıdaki telefon değişiklikleri bilgisayardaki sürümle (Atlas, pencere biçiminde paneller, kalemle not)
+birleştirildi; bu depo artık ikisini birden içerir. Paneller `.panel-pencere` içinde açılır, eski `.panel` sınıfı yoktur.
 
-Yamayı asıl projede arayüzün bulunduğu klasöre `git apply --3way` (klasör farklıysa `-p` / `--directory`) ile uygulayın.
-Asistanın Atlas adı ve bilgisayarda yapılan öteki işler bu depoda henüz yoktur; çakışmada ikisini de koruyun.
-
-## Neler değişti
+## Telefonda yapılanlar (28 Aralık 2026)
 
 | Konu | Dosyalar |
 | --- | --- |
@@ -26,18 +23,6 @@ Asistanın Atlas adı ve bilgisayarda yapılan öteki işler bu depoda henüz yo
 | Asistanın telefon araçları | `js/asistan/{telefon-ek,telefon-araclari,telefon-envanteri}.js` (yeni), `cekirdek.js` ve `gorunumler/ana.js` içinde kanca |
 
 Testler: `node --test test/*.test.mjs worker/test/*.test.mjs`
-
-## Bilgisayardaki asistan (Atlas) güncellemesi
-
-Asistan dosyalarında **bilgisayardaki sürüm esastır**; bu depodaki eski halleri onun üstüne yazmayın. Telefon eki
-ayrı dosyalarda durur (`js/asistan/telefon-*.js`), birleştirirken yalnız şunlar gerekir:
-
-1. `cekirdek.js`: `telefonKomutu` içe aktarımı ve `yerelDene` başındaki iki satır. Çakışırsa bilgisayardaki dosyayı alıp
-   bu satırları yeniden ekleyin; `yerelDene` yeniden adlandırıldıysa metnin modele gitmeden önce geçtiği yere koyun.
-2. `gorunumler/ana.js` ve `asistan/yuzen.js`: `telefonEkle(...)` çağrıları.
-3. `arayuz.js` hiç değiştirilmedi: bilgisayardaki olduğu gibi kalır.
-
-Kontrol: bilgisayar kapalıyken telefonda sohbete "Ahmet'i ara" yazınca arama penceresi açılmalı.
 
 ## Android uygulamasında (APK) kalan iş
 
