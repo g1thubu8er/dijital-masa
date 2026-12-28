@@ -7,6 +7,7 @@ import { asistan } from './cekirdek.js';
 import { markdownCiz } from './md.js';
 import { orbOlustur } from './orb.js';
 import { sesAyariAc } from './ses-ayari.js';
+import { telefonAraclariAc } from './telefon-araclari.js';
 
 const ORNEKLER = [
   'Bu haftanın hatırlatmalarını özetle',
@@ -36,8 +37,9 @@ export function asistanArayuzu({ kucuk = false } = {}) {
   // "Masa" deyince uyan: sürekli dinleme (ses tanıma servisine akar); açık/kapalı durumu hatırlanır
   const uyanDugme = ikonDugme('mikrofon', 'Masa diyerek çağır: kapalı', () => asistan.uyanikDegistir(), { class: 'ikon-dugme as-yan as-uyan', 'aria-pressed': 'false' });
   const anaAyarDugme = ikonDugme('ayar', 'Asistan genel ayarları (ses, yankı/müzik iptali, ses kilidi)', () => sesAyariAc(), { class: 'ikon-dugme as-yan' });
+  const telefonDugme = uzakMi() ? ikonDugme('telefon', 'Telefon: ara, mesaj yaz, uygulama aç', () => telefonAraclariAc(), { class: 'ikon-dugme as-yan as-telefon' }) : null;
   const sahne = el('section', { class: kucuk ? 'as-sahne as-sahne-kucuk' : 'as-sahne', 'aria-label': 'Asistan' },
-    el('div', { class: 'as-satir' }, sohbetDugme, kureDugme, durdurDugme, uyanDugme, anaAyarDugme), altyazi);
+    el('div', { class: 'as-satir' }, sohbetDugme, kureDugme, durdurDugme, uyanDugme, anaAyarDugme, telefonDugme), altyazi);
 
   // ------------------------------------------------------------------ panel
   const secici = el('select', { class: 'girdi as-model', 'aria-label': 'Model' },
@@ -49,7 +51,7 @@ export function asistanArayuzu({ kucuk = false } = {}) {
   const sayac = el('span', { class: 'mono soluk as-sayac' });
   const akis = el('div', { class: 'as-akis', role: 'log', 'aria-live': 'polite', 'aria-label': 'Konuşma' });
   const gunlukKutu = el('section', { class: 'as-gunluk', hidden: true, 'aria-label': 'Asistanın değişiklikleri' });
-  const alan = el('textarea', { class: 'girdi as-alan', rows: 1, maxlength: 4000, placeholder: 'Yaz ya da küreye dokunup konuş (Alt+M)', 'aria-label': 'İstek' });
+  const alan = el('textarea', { class: 'girdi as-alan', rows: 1, maxlength: 4000, placeholder: window.matchMedia('(max-width: 640px)').matches ? 'Yaz…' : 'Yaz ya da küreye dokunup konuş (Alt+M)', 'aria-label': 'İstek' });
   const gonderDugme = el('button', { class: 'dugme dugme-birincil as-gonder', type: 'submit', text: 'Gönder' });
   const form = el('form', { class: 'as-giris' }, alan, gonderDugme);
   const yeniSohbetDugme = ikonDugme('sil', 'Sohbeti temizle (yeni sohbet)', () => { asistan.sohbetiTemizle(); bildir('Yeni sohbet'); });
@@ -107,7 +109,7 @@ export function asistanArayuzu({ kucuk = false } = {}) {
         akis.replaceChildren(el('div', { class: 'as-bos' },
           el('strong', { text: 'Uygulamayı konuşarak ya da yazarak yönet' }),
           el('span', { text: 'Not, konu, hatırlatma ve dosya ekleyip düzenleyebilir. Silme ve toplu işlerde önce sana sorar.' }),
-          el('div', { class: 'as-ornekler' }, ...ORNEKLER.map((o) => el('button', {
+          el('div', { class: 'as-ornekler' }, ...[...ORNEKLER, ...(uzakMi() ? ['WhatsApp’ı aç'] : [])].map((o) => el('button', {
             class: 'dugme', type: 'button', text: o, on: { click: () => { alan.value = o; alan.focus(); boyutla(); } },
           })))));
       }
@@ -157,8 +159,8 @@ export function asistanArayuzu({ kucuk = false } = {}) {
     secici.value = s.model;
     yeniSohbetDugme.disabled = Boolean(s.isId) || !s.mesajlar.length;
     sayac.textContent = s.durum === 'dusunuyor' && s.altyazi ? s.altyazi : (s.kalan === null ? '' : `${s.kalan} iş kaldı`);
-    alan.disabled = !s.hazir || s.durum === 'dusunuyor' || s.durum === 'dinliyor';
-    gonderDugme.disabled = !s.hazir;
+    alan.disabled = (!s.hazir && !uzakMi()) || /* telefon komutları bilgisayar kapalıyken de çalışır */ s.durum === 'dusunuyor' || s.durum === 'dinliyor';
+    gonderDugme.disabled = !s.hazir && !uzakMi();
     gonderDugme.textContent = s.isId ? 'Durdur' : 'Gönder';
     gonderDugme.classList.toggle('dugme-birincil', !s.isId);
     if (s.panelAcik) {

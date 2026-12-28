@@ -10,7 +10,9 @@ export async function panelGorunum(klasorId, panelAdi, ctx) {
   const panel = PANELLER[panelAdi];
   const klasor = await api.detay(klasorId);
 
-  const ustSag = el('div', { class: 'ust-sag' });
+  // Panelin kendi düğmeleri aramadan ayrı durur: dar ekranda başlığın altında ikinci satıra iner (telefon-arayuz.css).
+  const araclar = el('div', { class: `panel-araclar araclar-${panelAdi}` });
+  const ustSag = el('div', { class: 'ust-sag' }, araclar);
   const govde = el('div', { class: `panel-govde panel-${panelAdi}` });
   const klasorAdEl = el('span', { class: 'mono soluk', text: klasor.ad });
   const kok = el('section', { class: `gorunum panel ${temaSinifi()}`, 'aria-label': `${klasor.ad} · ${panel.baslik}` },
@@ -29,7 +31,7 @@ export async function panelGorunum(klasorId, panelAdi, ctx) {
   ctx.hemenKayit = false;
   const kurulu = panel.kur(govde, klasor, {
     hemenKayit,
-    ustSag,
+    ustSag: araclar,
     yenile: async () => Object.assign(klasor, await api.detay(klasorId)),
     git: ctx.git,
     hedefAyarla: (h) => { ctx.aramaHedefi = h; }, // baglanti.js: açılacak panelde öne çıkacak öge
@@ -68,6 +70,7 @@ export async function panelGorunum(klasorId, panelAdi, ctx) {
       kurulu.odak?.();
       hedefeGit();
     },
+    hedefeGit,
     yenile,
     yik: () => {
       window.removeEventListener('dm:arama-hedef', hedefeGit);

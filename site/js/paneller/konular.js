@@ -1,7 +1,7 @@
 // Konular: hangi konular bitti, hangileri kaldı. Uygulamanın asıl amacı.
 
 import { api } from '../api.js';
-import { bildir, el, geciktir, hataBildir, ikon, kimlik, yaziAlanindaMi } from '../ortak.js';
+import { bildir, el, geciktir, hataBildir, ikon, kimlik, menuAc, yaziAlanindaMi } from '../ortak.js';
 import { baglantiPenceresi } from '../baglanti.js';
 import { odakAc } from '../odak.js';
 import {
@@ -52,7 +52,9 @@ export default {
     const liste = el('ol', { class: 'konu-liste', 'aria-label': 'Konular' });
     const girdi = el('textarea', {
       class: 'girdi konu-girdi', id: 'yeni-konu', rows: 1,
-      placeholder: 'Ör. Laplace dönüşümü (birden çok satır yapıştırabilirsin)',
+      placeholder: window.matchMedia('(max-width: 640px)').matches
+        ? 'Ör. Laplace dönüşümü'
+        : 'Ör. Laplace dönüşümü (birden çok satır yapıştırabilirsin)',
     });
     const bos = el('div', { class: 'bos konu-bos' },
       el('strong', { text: 'Henüz konu yok' }),
@@ -81,6 +83,24 @@ export default {
       odakDugme.disabled = !siradaki(k);
     }
 
+    /** Ekranda görünen (süzgeçten geçen) listede bir üstteki/alttaki konu. */
+    function komsu(konu, yon) {
+      const satir = liste.querySelector(`[data-id="${konu.id}"]`);
+      const id = (yon < 0 ? satir?.previousElementSibling : satir?.nextElementSibling)?.dataset.id;
+      return id ? k.konular.find((x) => x.id === id) : null;
+    }
+
+    function tasi(konu, yon) {
+      const diger = komsu(konu, yon);
+      if (!diger) return;
+      const a = k.konular.findIndex((x) => x.id === konu.id);
+      const b = k.konular.findIndex((x) => x.id === diger.id);
+      if (a < 0 || b < 0) return;
+      [k.konular[a], k.konular[b]] = [k.konular[b], k.konular[a]];
+      listeCiz();
+      kaydet();
+    }
+
     function satirKur(konu) {
       const d = durum(konu);
       const ad = el('span', { class: 'konu-ad', text: konu.ad, lang: 'tr' });
@@ -107,6 +127,20 @@ export default {
             on: { click: () => tekrarlandi(konu) },
           }, ikon('tekrar'), 'Tekrar ettim')
           : null);
+      // Dar ekranda dört ayrı simge yerine tek menü; sürükleme dokunmatikte çalışmadığı için taşıma da burada.
+      const menuDugme = el('button', {
+        class: 'ikon-dugme konu-menu', type: 'button', 'aria-label': `${konu.ad} için seçenekler`, 'aria-haspopup': 'menu',
+        on: {
+          click: () => menuAc(menuDugme, [
+            ...(d !== 'bitti' ? [{ ad: 'Odaklan', fn: () => odaklan(konu) }] : []),
+            { ad: 'Adını düzenle', fn: () => duzenle(konu, ad) },
+            { ad: 'Bağlantılar', fn: () => baglantilar(konu) },
+            ...(komsu(konu, -1) ? [{ ad: 'Yukarı taşı', fn: () => tasi(konu, -1) }] : []),
+            ...(komsu(konu, 1) ? [{ ad: 'Aşağı taşı', fn: () => tasi(konu, 1) }] : []),
+            { ad: 'Sil', fn: () => sil(konu) },
+          ]),
+        },
+      }, ikon('menu'));
       const satir = el('li', { class: `konu ${d}${bekliyor ? ' tekrar-bekliyor' : ''}`, draggable: true, dataset: { id: konu.id } },
         el('span', { class: 'tutamak', 'aria-hidden': 'true', title: 'Sürükle' }, ikon('tutamak')),
         kutucuk, ad, bilgi,
@@ -116,7 +150,8 @@ export default {
             : null,
           el('button', { class: 'ikon-dugme', type: 'button', 'aria-label': `${konu.ad} bağlantıları`, title: 'Bağlantılar', on: { click: () => baglantilar(konu) } }, ikon('ata')),
           el('button', { class: 'ikon-dugme', type: 'button', 'aria-label': `${konu.ad} adını düzenle`, title: 'Düzenle', on: { click: () => duzenle(konu, ad) } }, ikon('kalem')),
-          el('button', { class: 'ikon-dugme', type: 'button', 'aria-label': `${konu.ad} sil`, title: 'Sil', on: { click: () => sil(konu) } }, ikon('sil'))));
+          el('button', { class: 'ikon-dugme', type: 'button', 'aria-label': `${konu.ad} sil`, title: 'Sil', on: { click: () => sil(konu) } }, ikon('sil'))),
+        menuDugme);
       ad.addEventListener('dblclick', () => duzenle(konu, ad));
       return satir;
     }

@@ -1,13 +1,13 @@
 // Telefonda eşitleme durumu: ekranın altında küçük bir hap. Yalnız söylenecek bir şey varken görünür
 // (bilgisayar kapalı, değişiklik bekliyor ya da aktarılıyor). Dokununca hemen yeniden dener.
 
-import { esitle } from './esitle.js';
+import { dene } from './esitle.js';
 import { bildir, el } from './ortak.js';
 
 function metin({ bekleyen, cevrimdisi, aktariliyor }) {
   if (aktariliyor && bekleyen) return `${bekleyen} değişiklik bilgisayara aktarılıyor…`;
-  if (cevrimdisi && bekleyen) return `Bilgisayar kapalı · ${bekleyen} değişiklik bekliyor`;
-  if (cevrimdisi) return 'Bilgisayar kapalı · son kaydedilen hal';
+  if (cevrimdisi && bekleyen) return `Bilgisayar kapalı · ${bekleyen} bekliyor`;
+  if (cevrimdisi) return 'Bilgisayar kapalı · kayıtlı hal';
   if (bekleyen) return `${bekleyen} değişiklik aktarılmayı bekliyor`;
   return '';
 }
@@ -17,7 +17,7 @@ export function esitlemeDurumunuKur() {
   const hap = el('button', {
     class: 'esitleme-durumu', type: 'button', hidden: true,
     title: 'Şimdi yeniden dene', 'aria-live': 'polite',
-    on: { click: () => esitle() },
+    on: { click: () => dene() },
   }, el('span', { class: 'esd-nokta', 'aria-hidden': 'true' }), yazi);
   document.body.append(hap);
 

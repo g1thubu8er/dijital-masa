@@ -303,7 +303,7 @@ export default {
       ciz();
     }
 
-    ctx.ustSag.append(el('button', { class: 'dugme', type: 'button', on: { click: () => dosyaSec(KABUL.ses, yukle) } }, ikon('yukle'), 'Ses dosyası ekle'));
+    ctx.ustSag.append(el('button', { class: 'dugme', type: 'button', on: { click: () => dosyaSec(KABUL.ses, yukle) } }, ikon('yukle'), el('span', { class: 'yalniz-genis', text: 'Ses dosyası ekle' }), el('span', { class: 'yalniz-dar', text: 'Ekle' })));
     govde.append(kaydediciEl, bos, liste);
     const kaldir = birakmaAlani(govde, yukle);
     ciz();

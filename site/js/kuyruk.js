@@ -86,7 +86,8 @@ export async function kuyrugaEkle(oge) {
       // taban ilk ögeden: o, bilgisayarın son bilinen hali; ilk öge tabansızsa birleşik öge de öyle
       const ilkTaban = eski.govde && 'taban' in eski.govde;
       const taban = eski.govde?.taban;
-      eski.govde = { ...oge.govde };
+      // ajanda gününün notu ve görevleri ayrı ayrı yazılır: sonraki yazma öncekini silmesin
+      eski.govde = oge.yol.startsWith('/api/ajanda/') ? { ...eski.govde, ...oge.govde } : { ...oge.govde };
       if (ilkTaban) eski.govde.taban = taban;
       else delete eski.govde.taban;
     } else {

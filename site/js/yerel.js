@@ -165,6 +165,13 @@ function hatirlatmayiGuncelle(h, govde) {
 
 function takvimeUygula(oge, veri) {
   if (!veri) return veri;
+  const ajanda = oge.yol.match(/^\/api\/ajanda\/(\d{4}-\d\d-\d\d)$/)?.[1];
+  if (ajanda && oge.yontem === 'PUT' && ajanda >= veri.bas && ajanda <= veri.bit) {
+    const kutu = veri.gunler[ajanda] ||= { sinav: [], hatirlatma: [], tekrar: [], biten: [], odak: {}, odak_dk: 0 };
+    if (oge.govde.not !== undefined) kutu.not = oge.govde.not;
+    if (oge.govde.gorevler !== undefined) kutu.gorev = structuredClone(oge.govde.gorevler);
+    return veri;
+  }
   const { kid, alt } = coz(oge.yol);
   if (!kid) return veri;
   const gunler = Object.values(veri.gunler);
@@ -179,6 +186,15 @@ function takvimeUygula(oge, veri) {
     });
     kutu.hatirlatma.sort(zamanSirasi);
   };
+  if (alt === 'odak' && oge.yontem === 'POST') {
+    const d = new Date(oge.zaman);
+    const gun = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (gun < veri.bas || gun > veri.bit) return veri;
+    const kutu = veri.gunler[gun] ||= { sinav: [], hatirlatma: [], tekrar: [], biten: [], odak: {}, odak_dk: 0 };
+    kutu.odak = { ...kutu.odak, [kid]: (kutu.odak?.[kid] || 0) + oge.govde.dakika };
+    kutu.odak_dk = (kutu.odak_dk || 0) + oge.govde.dakika;
+    return veri;
+  }
   if (alt === '' && oge.yontem === 'DELETE') {
     for (const g of gunler) for (const tur of ['sinav', 'hatirlatma', 'tekrar', 'biten']) g[tur] = g[tur].filter((x) => x.kid !== kid);
   } else if (alt === 'hatirlatmalar' && oge.yontem === 'POST') {

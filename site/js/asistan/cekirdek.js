@@ -10,6 +10,8 @@ import {
   altyaziOzeti, calTonu, dinle, evetHayir, kaydetVeCoz, kayitVar, konus, okumaVar, okunacak, sesCal, surekliDinle, tanimaVar,
 } from './ses.js';
 import { yurut } from './yurut.js';
+import { kisiler, telefonYurut } from './telefon-araclari.js';
+import { telefonCoz } from './telefon-envanteri.js';
 
 const KAYIT = 'tezgah:asistan';
 const MODEL_ANAHTARI = 'tezgah:asistan-model';
@@ -538,6 +540,15 @@ async function baglamAl() {
 
 /** Komut yerelde çözülürse yürütür (true); aksi hâlde false (metin asistan modeline gider). */
 async function yerelDene(metin, sesli) {
+  // Telefon envanteri (arama, mesaj, uygulama): bilgisayar kapalıyken de çalışır, modele gitmez.
+  const telefon = uzakMi() ? telefonCoz(metin, kisiler()) : null;
+  if (telefon) {
+    ekle({ tur: 'k', m: metin });
+    ekle({ tur: 'arac', ad: 'telefon', ozet: telefonYurut(telefon), durum: 'ok', gunluk: null, geriAlindi: false });
+    sonEtkilesim = Date.now();
+    ayarla('bosta');
+    return true;
+  }
   let baglam;
   try { baglam = await baglamAl(); } catch { return false; }
   const niyet = coz(metin, baglam);

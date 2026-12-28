@@ -53,7 +53,7 @@ export default {
     const son = [...dolu].sort((a, b) => (b.guncelleme > a.guncelleme ? 1 : -1));
     return el('span', { class: 'not-onizleme' },
       ...son.slice(0, 2).map((n) => el('span', { class: 'not-parca' },
-        ...ilkSatirlar(n.metin, 3).map((s, i) => el('span', { class: i ? '' : 'ilk', text: s })),
+        ...ilkSatirlar(n.metin, 3).map((s, i) => el('span', { class: i ? '' : 'ilk', text: s.replace(/^#{1,6}\s+/, '') })),
         el('span', { class: 'mono soluk', text: tarihYaz(n.guncelleme) }))));
   },
 

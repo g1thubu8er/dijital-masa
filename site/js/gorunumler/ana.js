@@ -67,7 +67,7 @@ export async function anaGorunum(ctx) {
     ? el('a', {
       class: 'dugme ana-apk', href: 'indirme/dijital-masa.apk', download: 'dijital-masa.apk',
       title: 'Arka planda dinleyen ve telefon ayarlarını yöneten yerel Android uygulamasını indir',
-    }, ikon('telefon'), 'Android APK')
+    }, ikon('telefon'), el('span', { class: 'yalniz-genis', text: 'Android APK' }), el('span', { class: 'yalniz-dar', text: 'APK' }))
     : androidUygulamaMi()
       ? (() => {
         const acikMi = () => Boolean(window.AndroidMasa?.servisAcik?.());

@@ -66,9 +66,9 @@ export default {
       }
     }
 
-    ctx.ustSag.append(
+    ctx.ustSag.append(...[
       yerelMi() && el('button', { class: 'dugme', type: 'button', on: { click: () => api.klasoruAc(k.id, 'dosya').catch(hataBildir) } }, ikon('depo'), 'Depoda göster'),
-      el('button', { class: 'dugme dugme-birincil', type: 'button', on: { click: () => dosyaSec('', yukle) } }, ikon('yukle'), 'Yükle'));
+      el('button', { class: 'dugme dugme-birincil', type: 'button', on: { click: () => dosyaSec('', yukle) } }, ikon('yukle'), 'Yükle')].filter(Boolean)); // append(false) ekrana "false" yazardı
     govde.append(bos, liste);
     const kaldir = birakmaAlani(govde, yukle);
     ciz();

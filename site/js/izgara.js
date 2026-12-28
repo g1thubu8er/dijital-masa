@@ -9,6 +9,12 @@ import { kisaHareket } from './ortak.js';
  */
 export function yerlestir(n, W, H, { bosluk = 16, enKucuk = 148, enBuyuk = 420 } = {}) {
   const sayi = Math.max(1, n);
+  // Telefon: her zaman iki sütun; az kare varken de küçülüp ortada tek sıra olmaz, sığmayınca kayar.
+  if (W < 560 && sayi > 1 && H > W / 2) {
+    const kenar = Math.floor((W - bosluk) / 2);
+    const satir = Math.ceil(sayi / 2);
+    return { kenar, sutun: 2, satir, kaydirma: satir * (kenar + bosluk) - bosluk > H };
+  }
   let en = { kenar: 0, sutun: 1 };
   for (let sutun = 1; sutun <= sayi; sutun += 1) {
     const satir = Math.ceil(sayi / sutun);

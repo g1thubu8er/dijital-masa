@@ -32,16 +32,22 @@ export function cevrimdisiAyarla(deger) {
   yayinla();
 }
 
+/** Bilgisayar geri geldi: ekrandaki kayıtlı kopya tazelensin (kuyruk varsa bunu dm:esitlendi yapar). */
+function geriGeldi() {
+  cevrimdisiAyarla(false);
+  if (!kuyruk().length) window.dispatchEvent(new Event('dm:yenile'));
+}
+
 /** Bilgisayar kapalı mı: ağ hatası, Worker'ın 502-504'ü ya da rölenin "bilgisayar bağlı değil" yanıtı. */
 export const ulasilamaz = (yanit) => (yanit.status >= 502 && yanit.status <= 504)
   || yanit.headers.get('X-Masa-Cevrimdisi') === '1';
 
 /** fetch; uzak kipte yanıtın BAŞLIKLARI sınırlı sürede gelmezse keser. Süre başlıklar gelince biter:
  * gövde yavaş inse de kesilmez (kesilseydi json() sessizce boş dönüp önbelleği ezerdi). */
-export async function sinirliFetch(adres, secenek = {}) {
+export async function sinirliFetch(adres, secenek = {}, sure = ISTEK_ZAMAN_ASIMI_MS) {
   if (!uzakMi()) return fetch(adres, secenek);
   const denetci = new AbortController();
-  const zaman = setTimeout(() => denetci.abort(), ISTEK_ZAMAN_ASIMI_MS);
+  const zaman = setTimeout(() => denetci.abort(), sure);
   try {
     return await fetch(adres, { ...secenek, signal: denetci.signal });
   } finally {
@@ -131,11 +137,12 @@ export async function esitle() {
 async function yokla() {
   try {
     const yanit = await sinirliFetch(`${sunucuKoku()}/api/saglik`, { cache: 'no-store' });
-    if (!ulasilamaz(yanit) && yanit.ok) cevrimdisiAyarla(false);
+    if (!ulasilamaz(yanit) && yanit.ok) geriGeldi();
   } catch { /* hâlâ kapalı */ }
 }
 
-function dene() {
+/** Bekleyeni gönder ya da bilgisayar açılmış mı diye bak (zamanlayıcı ve ekrandaki durum hapı). */
+export function dene() {
   if (document.visibilityState !== 'visible') return;
   if (kuyruk().length) esitle();
   else if (cevrimdisi) yokla();

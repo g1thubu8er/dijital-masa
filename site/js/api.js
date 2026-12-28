@@ -11,6 +11,7 @@ import { kimlik } from './ortak.js';
 import {
   dosyaAdresi, eslesmeGerekti, sunucuKoku, uzakMi, yetkiBasliklari,
 } from './uzak.js';
+import { aralikAl, gunleriSakla, indirilecekAylar, klasorleriIsle } from './takvim-yerel.js';
 import { listeAlani, ortula, yerelYanit } from './yerel.js';
 
 const BASLIK = { 'X-Tezgah': '1' };
@@ -44,13 +45,54 @@ const hamVeri = new Map();
 // bilgisayar yalnız aradaki farkı uygular, o arada bilgisayarda yapılanlar ezilmez (birlestir.py).
 const tabanlar = new Map();
 const LISTELER = ['konular', 'notlar', 'hatirlatmalar'];
+const KOPYA_VARKEN_MS = 4_000;
 
 /** Kuyruk ve yerel görünüm yalnız telefonda: bilgisayardaki pencere sunucuyla aynı makinede. */
 const kuyrukluMu = () => uzakMi();
 
+// ------------------------------------------------- telefonda takvim (takvim-yerel.js)
+const TAKVIM = '/api/takvim?';
+const TAKVIM_KAYDI = '/api/takvim-gunleri'; // yalnız önbellek adı; sunucuda böyle bir uç yok
+let takvimGunleri = null; // Promise<{gün: veri}>: aynı anda gelen iki yanıt birbirini ezmesin
+
+const takvimHaritasi = () => (takvimGunleri ||= onbellektenOku(sunucuKoku() + TAKVIM_KAYDI).then((x) => x || {}));
+
+async function takvimSakla(veri) {
+  const harita = await takvimHaritasi();
+  gunleriSakla(harita, veri);
+  await onbellegeYaz(sunucuKoku() + TAKVIM_KAYDI, harita);
+}
+
+/** Klasörün telefondaki hali: son bilinen kopya + bekleyen değişiklikler. */
+async function yerelDetay(id) {
+  const yol = `/api/klasorler/${id}`;
+  const ham = hamVeri.get(yol) ?? await onbellektenOku(sunucuKoku() + yol);
+  if (ham && !hamVeri.has(yol)) hamVeri.set(yol, ham);
+  return ortula(yol, ham);
+}
+
+/** Bilgisayar kapalıyken herhangi bir ayın takvimi. */
+async function yerelTakvim(yol) {
+  const q = new URLSearchParams(yol.slice(yol.indexOf('?') + 1));
+  const veri = ortula(yol, aralikAl(await takvimHaritasi(), q.get('bas'), q.get('bit')));
+  const listeYolu = '/api/klasorler';
+  const liste = ortula(listeYolu, hamVeri.get(listeYolu) ?? await onbellektenOku(sunucuKoku() + listeYolu));
+  const detaylar = await Promise.all((liste?.klasorler || []).map((x) => yerelDetay(x.id)));
+  return klasorleriIsle(veri, detaylar.filter(Boolean));
+}
+
+/** Telefondaki son bilinen hal; hiç yoksa null. */
+async function yereldenOku(yol) {
+  if (kuyrukluMu() && yol.startsWith(TAKVIM)) return yerelTakvim(yol);
+  const kayitli = hamVeri.get(yol) ?? await onbellektenOku(sunucuKoku() + yol);
+  if (kayitli && !hamVeri.has(yol)) hamVeri.set(yol, kayitli);
+  return kuyrukluMu() ? ortula(yol, kayitli) : kayitli;
+}
+
 /** Cihaz bilgisayardan kaldırılınca telefonda kalan veri kopyası da silinir. */
 export async function veriOnbelleginiSil() {
   hamVeri.clear();
+  takvimGunleri = null;
   if (onbellekVar()) await caches.delete(VERI_ONBELLEGI).catch(() => {});
 }
 
@@ -66,16 +108,25 @@ const ulasilamadiHatasi = () => new Error(uzakMi()
 /** GET. arka: ekrana gitmeyen tazeleme (tabanı değiştirmez). */
 async function oku(yol, { arka = false } = {}) {
   const adres = sunucuKoku() + yol;
+  // Bilgisayarın kapalı olduğu biliniyorsa her ekranda yeniden beklenmez: kayıtlı hal hemen açılır.
+  // Bilgisayarın dönüşünü esitle.js'in yoklaması izler ve ekranı tazeler.
+  if (kuyrukluMu() && cevrimdisiMi()) {
+    const veri = await yereldenOku(yol);
+    if (veri) {
+      if (!arka) tabanKaydet(yol, veri);
+      return veri;
+    }
+  }
   let yanit = null;
   try {
-    yanit = await sinirliFetch(adres, { headers: { ...BASLIK, ...yetkiBasliklari() } });
+    // Kayıtlı kopya varken uyuyan bilgisayar için uzun beklenmez.
+    const kopyaVar = kuyrukluMu() && (yol.startsWith(TAKVIM) || hamVeri.has(yol) || Boolean(await onbellektenOku(adres)));
+    yanit = await sinirliFetch(adres, { headers: { ...BASLIK, ...yetkiBasliklari() } }, kopyaVar ? KOPYA_VARKEN_MS : undefined);
   } catch { /* aşağıda: son bilinen hal */ }
   // 502-504 ya da röle "bilgisayar bağlı değil": geçit var ama bilgisayar kapalı
   if (!yanit || ulasilamaz(yanit)) {
     if (kuyrukluMu()) cevrimdisiAyarla(true);
-    const kayitli = hamVeri.get(yol) ?? await onbellektenOku(adres);
-    if (kayitli && !hamVeri.has(yol)) hamVeri.set(yol, kayitli);
-    const veri = kuyrukluMu() ? ortula(yol, kayitli) : kayitli;
+    const veri = await yereldenOku(yol);
     if (!veri) throw ulasilamadiHatasi();
     if (!kuyrukluMu()) window.dispatchEvent(new Event('dm:onbellek'));
     if (!arka) tabanKaydet(yol, veri);
@@ -95,7 +146,8 @@ async function oku(yol, { arka = false } = {}) {
   }
   if (kuyrukluMu()) cevrimdisiAyarla(false);
   hamVeri.set(yol, structuredClone(veri));
-  onbellegeYaz(adres, veri);
+  if (kuyrukluMu() && yol.startsWith(TAKVIM)) takvimSakla(veri);
+  else onbellegeYaz(adres, veri);
   if (kuyruk().length) esitle();
   const sonuc = kuyrukluMu() ? ortula(yol, veri) : veri;
   if (!arka) tabanKaydet(yol, sonuc);
@@ -191,6 +243,34 @@ async function asistanOku(yol) {
   const veri = await yanit.json().catch(() => ({}));
   if (!yanit.ok) throw new Error(veri.hata || `İstek başarısız (${yanit.status})`);
   return veri;
+}
+
+const INDIRME_ARALIGI_MS = 10 * 60_000;
+let sonIndirme = 0;
+let indiriliyor = false;
+
+/**
+ * Bilgisayar açıkken bütün klasörleri ve önümüzdeki ayların takvimini telefona indirir; böylece hiç açılmamış
+ * kart ve ay da bilgisayar kapalıyken açılır. Sırayla okur ki röle ve ekrandaki istekler beklemesin.
+ */
+export async function telefonaIndir() {
+  if (!kuyrukluMu() || indiriliyor || cevrimdisiMi() || Date.now() - sonIndirme < INDIRME_ARALIGI_MS) return;
+  indiriliyor = true;
+  try {
+    const { klasorler } = await oku('/api/klasorler', { arka: true });
+    const yollar = [
+      ...indirilecekAylar().map(([bas, bit]) => `${TAKVIM}bas=${bas}&bit=${bit}`),
+      ...klasorler.map((x) => `/api/klasorler/${x.id}`),
+      '/api/dizin', '/api/simdi', '/api/sinav-plani', '/api/sablonlar',
+    ];
+    for (const yol of yollar) {
+      if (cevrimdisiMi()) return; // yarıda kesildi: bağlantı gelince baştan denenir
+      await oku(yol, { arka: true }).catch(() => {});
+    }
+    if (!cevrimdisiMi()) sonIndirme = Date.now();
+  } catch { /* bilgisayara ulaşılamadı: bağlantı gelince yeniden denenir */ } finally {
+    indiriliyor = false;
+  }
 }
 
 export const api = {

@@ -21,8 +21,9 @@ import { bildir, el, yaziAlanindaMi } from './ortak.js';
 import { PANELLER } from './paneller/index.js';
 import { simdiAc } from './simdi.js';
 import { odakAc } from './odak.js';
-import { api } from './api.js';
+import { api, telefonaIndir } from './api.js';
 import { temaSinifi, zeminRengi } from './tema.js';
+import { dokunmatikMi } from './yakala.js';
 import { baglanGoster } from './gorunumler/baglan.js';
 import { anahtar, uzakMi } from './uzak.js';
 import { kuyrukHazirla } from './kuyruk.js';
@@ -169,7 +170,14 @@ async function rotaDegisti() {
     if (hedef.panel) ctx.sonPanel = hedef.panel;
     if (hedef.seviye === 0) ctx.sonPanel = null;
     document.title = hedef.seviye === 0 ? 'Dijital Masa' : `${aktif.el.getAttribute('aria-label')} · Dijital Masa`;
-    aktif.odak?.();
+    if (dokunmatikMi()) {
+      // Parmakla kullanımda ilk karta/alana odak verilmez (çerçeve çizer, klavye açar); ekran okuyucu görünümün başına gelir.
+      aktif.el.tabIndex = -1;
+      aktif.el.focus({ preventScroll: true });
+      aktif.hedefeGit?.();
+    } else {
+      aktif.odak?.();
+    }
   } catch (hata) {
     // Anahtar reddedildi: bağlanma ekranı zaten açıldı (dm:eslesme-gerek), üstüne yazma.
     if (eslesmeBekliyor()) {
@@ -317,13 +325,28 @@ if (new URLSearchParams(location.search).has('gelen')) history.replaceState(null
 
 if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('sw.js').catch((hata) => console.warn('Hizmet çalışanı kurulamadı', hata));
+  // İlk açılışta ve sürüm değişince yüklü dosyalar hizmet çalışanından geçmemiştir: önbelleğe alınmazsa
+  // uygulama bilgisayar/internet yokken açılmaz.
+  const kabuguSakla = () => navigator.serviceWorker.ready.then((kayit) => kayit.active?.postMessage({
+    tur: 'kabuk',
+    adresler: [location.href.split(/[?#]/)[0], ...performance.getEntriesByType('resource').map((x) => x.name)],
+  })).catch(() => {});
+  setTimeout(kabuguSakla, 3000);
+  navigator.serviceWorker.addEventListener('controllerchange', kabuguSakla);
 }
 
 // Telefonda: çevrimdışı kuyruk ilk görünümden önce yüklenir (bekleyen değişiklikler ekranda olsun).
 if (uzakMi()) {
   await kuyrukHazirla();
   esitlemeDurumunuKur();
-  if (!eslesmeBekliyor()) esitlemeyiBaslat();
+  if (!eslesmeBekliyor()) {
+    esitlemeyiBaslat();
+    navigator.storage?.persist?.().catch(() => {}); // telefon yer açarken kayıtlı kopyayı silmesin
+    // Bilgisayar açıkken her şeyi telefona al: açılışta, geri gelince ve uygulama öne gelince.
+    setTimeout(telefonaIndir, 2500);
+    window.addEventListener('dm:esitleme', (olay) => { if (!olay.detail.cevrimdisi) setTimeout(telefonaIndir, 1500); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(telefonaIndir, 1500); });
+  }
 } else if (typeof EventSource !== 'undefined') {
   // Bilgisayarda: telefondan, başka sekmeden veya asistandan gelen değişiklikleri anında yakala
   let sseZaman = null;
