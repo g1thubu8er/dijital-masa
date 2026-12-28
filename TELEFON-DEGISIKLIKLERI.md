@@ -22,9 +22,21 @@ Asistanın Atlas adı ve bilgisayarda yapılan öteki işler bu depoda henüz yo
 | Başlıkta görünen "false" yazısı | `js/paneller/{dosya,gorsel}.js` |
 | Bilgisayar kapalıyken kart ve takvim | `js/takvim-yerel.js`, `js/api.js`, `js/yerel.js`, `js/esitle.js`, `js/uygulama.js`, `sw.js` |
 | Çevrimdışı ajandada not/görev kaybı | `js/kuyruk.js` |
-| Asistanın telefon araçları | `js/asistan/{telefon-envanteri,telefon-araclari,cekirdek,arayuz}.js` |
+| Asistanın telefon araçları | `js/asistan/{telefon-ek,telefon-araclari,telefon-envanteri}.js` (yeni), `cekirdek.js` ve `gorunumler/ana.js` içinde kanca |
 
 Testler: `node --test test/*.test.mjs worker/test/*.test.mjs`
+
+## Bilgisayardaki asistan (Atlas) güncellemesi
+
+Asistan dosyalarında **bilgisayardaki sürüm esastır**; bu depodaki eski halleri onun üstüne yazmayın. Telefon eki
+ayrı dosyalarda durur (`js/asistan/telefon-*.js`), birleştirirken yalnız şunlar gerekir:
+
+1. `cekirdek.js`: `telefonKomutu` içe aktarımı ve `yerelDene` başındaki iki satır. Çakışırsa bilgisayardaki dosyayı alıp
+   bu satırları yeniden ekleyin; `yerelDene` yeniden adlandırıldıysa metnin modele gitmeden önce geçtiği yere koyun.
+2. `gorunumler/ana.js` ve `asistan/yuzen.js`: `telefonEkle(...)` çağrıları.
+3. `arayuz.js` hiç değiştirilmedi: bilgisayardaki olduğu gibi kalır.
+
+Kontrol: bilgisayar kapalıyken telefonda sohbete "Ahmet'i ara" yazınca arama penceresi açılmalı.
 
 ## Android uygulamasında (APK) kalan iş
 

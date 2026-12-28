@@ -3,6 +3,8 @@
 // görünen tek bir kare (çekmece) olarak durur ve tıklanınca kendi sayfasında açılır (grup.js).
 
 import { asistanArayuzu } from '../asistan/arayuz.js';
+import { asistan } from '../asistan/cekirdek.js';
+import { telefonEkle } from '../asistan/telefon-ek.js';
 import { api } from '../api.js';
 import { copPenceresi } from '../cop.js';
 import { gelenSayisi } from '../gelen.js';
@@ -91,6 +93,7 @@ export async function anaGorunum(ctx) {
   const alt = el('footer', { class: 'ana-alt' },
     el('div', { class: 'ana-alt-normal' }, el('div', { class: 'ana-alt-sol' }, simdiDugme, takvimDugme, gelenDugme, duzenleDugme, apkDugme), temaDugme));
   const asistanKure = asistanArayuzu();
+  const telefonEkiBirak = telefonEkle(asistan, asistanKure, { dugme: true });
   const kok = el('section', { class: `gorunum ana ${temaSinifi()}`, 'aria-label': 'Klasörler' },
     el('header', { class: 'ust' },
       el('div', { class: 'marka', text: 'Dijital Masa' }),
@@ -368,6 +371,7 @@ export async function anaGorunum(ctx) {
       document.removeEventListener('keydown', boslukBasti);
       document.removeEventListener('keyup', boslukBirakti);
       gozcu.disconnect();
+      telefonEkiBirak();
       asistanKure.yik();
       secim.yik();
     },

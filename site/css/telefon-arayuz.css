@@ -213,18 +213,13 @@ dialog.pencere.tel-iletisim {
     padding: 0 var(--b3);
   }
 
-  /* Küre ortada, düğmeler iki yanında tek satır; ayar alt satıra düşüp yer yemez */
+  /* Küre ve düğmeler tek satır; asistana yeni düğme eklenirse sığmayan alta iner, üst üste binmez */
   .ana > .as-sahne .as-satir {
-    grid-template-columns: var(--dokunma) var(--dokunma) auto var(--dokunma) var(--dokunma);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: var(--b1);
   }
-
-  .ana > .as-sahne .as-satir > * { grid-row: 1; grid-column: 5; }
-  .ana > .as-sahne .as-satir > :first-child { grid-column: 2; }
-  .ana > .as-sahne .as-satir > .as-telefon { grid-column: 1; }
-  .ana > .as-sahne .as-satir > .as-kure { grid-column: 3; }
-  .ana > .as-sahne .as-satir > .as-durdur,
-  .ana > .as-sahne .as-satir > .as-uyan { grid-column: 4; }
 
   .ana > .as-sahne .as-kure {
     width: 124px;
